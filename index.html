@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="cs">
 <head>
@@ -1208,9 +1207,11 @@
 
         const letters = ['A', 'B', 'C', 'D'];
         document.getElementById('options-grid').innerHTML = q.options.map((opt, idx) => `
-          <div id="opt-${idx}" class="flex items-center gap-3 sm:gap-4 p-3.5 sm:p-5 rounded-2xl bg-slate-800/85 border-2 border-slate-700 text-white transition-all duration-300">
-            <span class="opt-letter w-9 h-9 sm:w-11 sm:h-11 shrink-0 rounded-xl bg-slate-950 border border-slate-600 flex items-center justify-center text-base sm:text-lg font-black text-indigo-300">${letters[idx]}</span>
-            <span class="text-base sm:text-xl font-bold leading-snug break-words">${escapeHtml(opt)}</span>
+          <div id="opt-${idx}" class="relative overflow-hidden flex items-center gap-3 sm:gap-4 p-3.5 sm:p-5 rounded-2xl bg-slate-800/85 border-2 border-slate-700 text-white transition-all duration-300">
+            <div id="opt-bar-${idx}" class="absolute inset-y-0 left-0 w-0 bg-white/10 transition-all duration-500 ease-out pointer-events-none"></div>
+            <span class="opt-letter relative z-10 w-9 h-9 sm:w-11 sm:h-11 shrink-0 rounded-xl bg-slate-950 border border-slate-600 flex items-center justify-center text-base sm:text-lg font-black text-indigo-300">${letters[idx]}</span>
+            <span class="relative z-10 flex-1 text-base sm:text-xl font-bold leading-snug break-words">${escapeHtml(opt)}</span>
+            <span id="opt-stats-${idx}" class="hidden relative z-10 shrink-0 text-xs sm:text-sm font-black px-2.5 py-1 rounded-lg bg-slate-950/70 border border-slate-600/80 tabular-nums"></span>
           </div>
         `).join('');
 
@@ -1240,15 +1241,39 @@
 
       function applyRevealVisuals(q) {
         const letters = ['A', 'B', 'C', 'D'];
+        const counts = [0, 0, 0, 0];
+        let totalVotes = 0;
+
+        if (onlineMode === 'host') {
+          Object.values(onlineAnswers).forEach(ansIdx => {
+            if (Number.isInteger(ansIdx) && ansIdx >= 0 && ansIdx < 4) {
+              counts[ansIdx]++;
+              totalVotes++;
+            }
+          });
+        }
+
         q.options.forEach((_, idx) => {
           const el = document.getElementById(`opt-${idx}`);
           if (!el) return;
           const badge = el.querySelector('.opt-letter');
+          const bar = document.getElementById(`opt-bar-${idx}`);
+          const stats = document.getElementById(`opt-stats-${idx}`);
+
           if (idx === q.a) {
-            el.className = 'flex items-center gap-4 p-4 sm:p-5 rounded-2xl bg-emerald-500/25 border-2 border-emerald-400 text-emerald-50 shadow-lg shadow-emerald-500/20 reveal-pulse';
-            badge.className = 'opt-letter w-11 h-11 shrink-0 rounded-xl bg-emerald-400 text-slate-950 flex items-center justify-center text-lg font-black';
+            el.className = 'relative overflow-hidden flex items-center gap-3 sm:gap-4 p-3.5 sm:p-5 rounded-2xl bg-emerald-500/25 border-2 border-emerald-400 text-emerald-50 shadow-lg shadow-emerald-500/20 reveal-pulse';
+            badge.className = 'opt-letter relative z-10 w-9 h-9 sm:w-11 sm:h-11 shrink-0 rounded-xl bg-emerald-400 text-slate-950 flex items-center justify-center text-base sm:text-lg font-black';
+            if (bar) bar.className = 'absolute inset-y-0 left-0 bg-emerald-400/25 transition-all duration-500 ease-out pointer-events-none';
           } else {
-            el.classList.add('opacity-35');
+            el.classList.add('opacity-45');
+            if (bar) bar.className = 'absolute inset-y-0 left-0 bg-slate-400/20 transition-all duration-500 ease-out pointer-events-none';
+          }
+
+          if (onlineMode === 'host' && totalVotes > 0 && bar && stats) {
+            const pct = Math.round((counts[idx] / totalVotes) * 100);
+            bar.style.width = `${pct}%`;
+            stats.textContent = `${counts[idx]}× (${pct}%)`;
+            stats.classList.remove('hidden');
           }
         });
 
@@ -1531,6 +1556,15 @@
             onlineAnswers[payload.playerId] = payload.optionIndex;
             SFX.tick();
             updateOnlineBadge();
+
+            // Automatické odhalení, jakmile odpoví všichni připojení online hráči
+            const onlineCount = state.players.filter(p => p.isOnline).length;
+            const answeredCount = Object.keys(onlineAnswers).length;
+            if (onlineCount > 0 && answeredCount >= onlineCount && !state.isRevealed) {
+              setTimeout(() => {
+                if (!state.isRevealed) revealAnswer();
+              }, 800);
+            }
           })
           .subscribe();
       }
@@ -1716,6 +1750,17 @@
         setupScreen.classList.remove('hidden');
       });
 
+      setOptionsContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-set]');
+        if (!btn) return;
+        const s = parseInt(btn.dataset.set, 10);
+        if (Number.isNaN(s)) return;
+        state.selectedSet = s;
+        updateSetUI();
+        updateTopicDropdown();
+        saveGame();
+      });
+
       timerOptionsContainer.addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-time]');
         if (!btn) return;
@@ -1880,4 +1925,3 @@
   </script>
 </body>
 </html>
-```

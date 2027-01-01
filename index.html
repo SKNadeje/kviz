@@ -107,6 +107,16 @@
       </button>
 
       <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Přepínač režimu: Promítání / Mobil -->
+        <div class="inline-flex items-center p-1 rounded-xl bg-slate-900/90 border border-slate-700/80 shadow-inner" role="group" aria-label="Režim zobrazení">
+          <button type="button" id="mode-projector-btn" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-indigo-600 text-white shadow">
+            🖥️ Promítání
+          </button>
+          <button type="button" id="mode-mobile-btn" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-300 hover:text-white">
+            📱 Mobil
+          </button>
+        </div>
+
         <button type="button" id="mute-btn" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-semibold text-slate-100 transition">
           <span id="mute-icon">🔊</span>
           <span id="mute-label" class="hidden sm:inline">Zvuk</span>
@@ -442,6 +452,19 @@
           <div id="mobile-feedback-box" class="hidden p-4 rounded-2xl text-center font-bold text-sm"></div>
         </div>
 
+        <!-- Živý žebříček přímo na mobilu -->
+        <div class="pt-3 border-t border-slate-700/70 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+              🏆 Živý žebříček
+            </h3>
+            <span id="mobile-leaderboard-count" class="text-[11px] font-semibold text-slate-400"></span>
+          </div>
+          <div id="mobile-leaderboard-list" class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+            <p class="text-xs text-slate-400 text-center py-2">Zatím žádní hráči v žebříčku…</p>
+          </div>
+        </div>
+
         <button type="button" id="mobile-leave-btn" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 text-xs font-semibold transition">
           Odpojit se z místnosti
         </button>
@@ -609,10 +632,6 @@
         [1,'statistika',3,'sparkle','Jaké je přibližné číslo π (pí) zaokrouhlené na dvě desetinná místa?',['3,12','3,14','3,16','3,18'],1,'Ludolfovo číslo π začíná 3,14159265… a vyjadřuje poměr obvodu kruhu k jeho průměru.']
       ];
 
-      // =========================================================================
-      // GENEROVANÉ OVĚŘENÉ SADY 2–10 (KAŽDÁ SADA MÁ PŘESNĚ 60 UNIKÁTNÍCH OTÁZEK)
-      // Celkem 600 unikátních otázek bez opakování a bez jednoduchých vlajek.
-      // =========================================================================
       const EXTRA_SETS_DATA = {
         geo: [
           ['Které hlavní město leží nejvýše nad mořem (sídlo vlády)?',['Quito','La Paz','Káthmándú','Bogotá'],1,'Bolivijské La Paz leží v průměrné nadmořské výšce kolem 3 640 m n. m.'],
@@ -813,7 +832,6 @@
         q: r[4], options: r[5], a: r[6], fact: r[7]
       }));
 
-      // Automatické naplnění Sad 2 až 10 (každá přesně 60 unikátních otázek = 600 celkem)
       for (let setNum = 2; setNum <= 10; setNum++) {
         const offset = (setNum - 2) * 3;
         const defs = [
@@ -842,11 +860,8 @@
         });
       }
 
-      // Deterministické i náhodné promíchání možností A, B, C, D pro každou otázku,
-      // aby správná odpověď nebyla převážně pod písmenem B nebo C.
       QUESTIONS.forEach((q, idx) => {
         const indexed = q.options.map((text, optIdx) => ({ text, isCorrect: optIdx === q.a }));
-        // Deterministický posun + mírná permutace podle indexu otázky zaručí rovnoměrné rozložení A/B/C/D
         for (let i = indexed.length - 1; i > 0; i--) {
           const j = (idx * 7 + i * 3 + q.set * 5) % (i + 1);
           [indexed[i], indexed[j]] = [indexed[j], indexed[i]];
@@ -860,7 +875,6 @@
       // =========================================================================
       const STORAGE_KEY = 'kviz_v6_state';
 
-      // Supabase Realtime konfigurace (GitHub Pages + mobily)
       const SUPABASE_URL = 'https://vlabocwezmpwnxrwxihs.supabase.co';
       const SUPABASE_KEY = 'sb_publishable_H9egZ3Rrq5LYi02NxpvjCQ_xDXOQP4X';
       const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
@@ -868,11 +882,11 @@
         : null;
 
       let onlineChannel = null;
-      let onlineMode = 'offline'; // 'offline' | 'host' | 'player'
+      let onlineMode = 'offline';
       let roomCode = '';
       let onlinePlayerName = '';
       let onlinePlayerId = '';
-      let onlineAnswers = {}; // { [playerId]: optionIndex }
+      let onlineAnswers = {};
       let mobileHasAnswered = false;
       let mobileSelectedIdx = -1;
       let mobileCurrentQuestionKey = '';
@@ -894,7 +908,6 @@
       let timeLeft = state.timerLimit;
       let audioCtx = null;
 
-      // DOM reference
       const setupScreen = document.getElementById('setup-screen');
       const quizScreen = document.getElementById('quiz-screen');
       const resultScreen = document.getElementById('result-screen');
@@ -912,6 +925,48 @@
       const addPlayerBtn = document.getElementById('add-player-btn');
       const liveLeaderboard = document.getElementById('live-leaderboard');
       const confirmModal = document.getElementById('confirm-modal');
+      const modeProjectorBtn = document.getElementById('mode-projector-btn');
+      const modeMobileBtn = document.getElementById('mode-mobile-btn');
+      const mobileLeaderboardList = document.getElementById('mobile-leaderboard-list');
+      const mobileLeaderboardCount = document.getElementById('mobile-leaderboard-count');
+
+      function setModeUI(mode) {
+        const isMobile = mode === 'mobile';
+        if (modeProjectorBtn && modeMobileBtn) {
+          modeProjectorBtn.className = isMobile
+            ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-300 hover:text-white'
+            : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-indigo-600 text-white shadow';
+          modeMobileBtn.className = isMobile
+            ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-cyan-600 text-white shadow'
+            : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-300 hover:text-white';
+        }
+      }
+
+      function renderMobileLeaderboard(entries) {
+        if (!mobileLeaderboardList) return;
+        const list = Array.isArray(entries) ? [...entries] : [];
+        list.sort((a, b) => (b.score || 0) - (a.score || 0));
+        if (mobileLeaderboardCount) {
+          mobileLeaderboardCount.textContent = list.length ? `${list.length} hráčů` : '';
+        }
+        if (!list.length) {
+          mobileLeaderboardList.innerHTML = `<p class="text-xs text-slate-400 text-center py-2">Zatím žádní hráči v žebříčku…</p>`;
+          return;
+        }
+        mobileLeaderboardList.innerHTML = list.map((p, idx) => {
+          const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+          const isMe = p.onlineId && p.onlineId === onlinePlayerId;
+          return `
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${isMe ? 'bg-cyan-500/20 border-cyan-400/50' : 'bg-slate-900/75 border-slate-700/70'}">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-6 text-center font-black text-xs shrink-0">${medal}</span>
+                <span class="font-bold text-white text-xs sm:text-sm truncate">${escapeHtml(p.name)}${isMe ? ' (ty)' : ''}</span>
+              </div>
+              <span class="font-black text-sm text-emerald-400 tabular-nums shrink-0">${p.score || 0} b.</span>
+            </div>
+          `;
+        }).join('');
+      }
 
       function escapeHtml(str) {
         return String(str ?? '')
@@ -1109,7 +1164,6 @@
 
       function startGame() {
         getAudioCtx();
-        // Zachováme připojené online hráče (jejich onlineId a isOnline), abychom nepřišli o napojení na mobily
         const existingOnline = state.players.filter(p => p.isOnline);
         const onlineByName = new Map(existingOnline.map(p => [p.name, p]));
 
@@ -1198,7 +1252,6 @@
         document.getElementById('q-visual').innerHTML = q.visual;
         document.getElementById('q-text').textContent = q.q;
 
-        // Odeslání aktuální otázky připojeným mobilům přes Supabase Realtime
         onlineAnswers = {};
         if (onlineMode === 'host' && !keepRevealed) {
           broadcastQuestion();
@@ -1294,7 +1347,6 @@
         const q = getCurrentQuestion();
         applyRevealVisuals(q);
 
-        // Automatické připsání bodů online hráčům podle jejich odpovědí z mobilu
         if (onlineMode === 'host' && q) {
           state.players.forEach(p => {
             if (p.isOnline && onlineAnswers[p.onlineId] === q.a) {
@@ -1544,9 +1596,9 @@
             document.getElementById('online-players-count').textContent = String(onlineNames.length);
             document.getElementById('online-players-list').textContent = onlineNames.join(', ') || 'Zatím nikdo nepřipojen…';
             renderLeaderboard();
+            broadcastLeaderboard();
             updateOnlineBadge();
 
-            // Pokud už hra běží, pošli novému hráči aktuální otázku
             if (!quizScreen.classList.contains('hidden')) {
               broadcastQuestion();
             }
@@ -1557,7 +1609,6 @@
             SFX.tick();
             updateOnlineBadge();
 
-            // Automatické odhalení, jakmile odpoví všichni připojení online hráči
             const onlineCount = state.players.filter(p => p.isOnline).length;
             const answeredCount = Object.keys(onlineAnswers).length;
             if (onlineCount > 0 && answeredCount >= onlineCount && !state.isRevealed) {
@@ -1590,6 +1641,11 @@
       function broadcastReveal(q) {
         if (!onlineChannel || onlineMode !== 'host' || !q) return;
         const scores = {};
+        const leaderboard = getSortedPlayers().map(p => ({
+          name: p.name,
+          score: p.score,
+          onlineId: p.onlineId || ''
+        }));
         state.players.forEach(p => {
           if (p.onlineId) scores[p.onlineId] = p.score;
         });
@@ -1599,8 +1655,23 @@
           payload: {
             correctIndex: q.a,
             fact: q.fact,
-            scores
+            scores,
+            leaderboard
           }
+        });
+      }
+
+      function broadcastLeaderboard() {
+        if (!onlineChannel || onlineMode !== 'host') return;
+        const leaderboard = getSortedPlayers().map(p => ({
+          name: p.name,
+          score: p.score,
+          onlineId: p.onlineId || ''
+        }));
+        onlineChannel.send({
+          type: 'broadcast',
+          event: 'leaderboard',
+          payload: { leaderboard }
         });
       }
 
@@ -1620,12 +1691,19 @@
         document.getElementById('mobile-room-label').textContent = roomCode;
         document.getElementById('mobile-player-name-label').textContent = onlinePlayerName;
         document.getElementById('mobile-player-score').textContent = '0 b.';
+        setModeUI('mobile');
+        renderMobileLeaderboard([{ name: onlinePlayerName, score: 0, onlineId: onlinePlayerId }]);
 
         onlineChannel = supabaseClient.channel(`kviz-room-${roomCode}`, {
           config: { broadcast: { self: false } }
         });
 
         onlineChannel
+          .on('broadcast', { event: 'leaderboard' }, ({ payload }) => {
+            if (payload && Array.isArray(payload.leaderboard)) {
+              renderMobileLeaderboard(payload.leaderboard);
+            }
+          })
           .on('broadcast', { event: 'question' }, ({ payload }) => {
             if (!payload) return;
             mobileCurrentQuestionKey = payload.key || '';
@@ -1657,6 +1735,9 @@
             if (!payload) return;
             if (payload.scores && typeof payload.scores[onlinePlayerId] === 'number') {
               document.getElementById('mobile-player-score').textContent = `${payload.scores[onlinePlayerId]} b.`;
+            }
+            if (Array.isArray(payload.leaderboard)) {
+              renderMobileLeaderboard(payload.leaderboard);
             }
             const fb = document.getElementById('mobile-feedback-box');
             const isCorrect = mobileHasAnswered && mobileSelectedIdx === payload.correctIndex;
@@ -1746,6 +1827,7 @@
       document.getElementById('mobile-leave-btn').addEventListener('click', () => {
         disconnectChannel();
         onlineMode = 'offline';
+        setModeUI('projector');
         document.getElementById('mobile-player-screen').classList.add('hidden');
         setupScreen.classList.remove('hidden');
       });
@@ -1888,675 +1970,6 @@
         }
       });
 
-      // ===== DOPLNĚK: sady 11–12, názvy, „hotovo“, jazyky =====
-TOPICS.push({ id: 'trutnov', name: 'Trutnov', badge: 'bg-rose-500/20 text-rose-300 border-rose-400/35' });
-
-const NEW_Q = {
-11:[
-[1,['Jaký je medián čísel 2, 9 a 3?','What is the median of 2, 9 and 3?','Was ist der Median von 2, 9 und 3?'],['3','2','9','4,7'],'Medián je prostřední hodnota po seřazení: 2, 3, 9.'],
-[1,['Jaký je aritmetický průměr čísel 4, 6 a 11?','What is the mean of 4, 6 and 11?','Was ist der Mittelwert von 4, 6 und 11?'],['7','6','8','21'],'(4 + 6 + 11) / 3 = 7.'],
-[1,['Jaká je šance, že na kostce padne šestka?','What is the chance of rolling a six?','Wie hoch ist die Chance, eine Sechs zu würfeln?'],['1/6','1/3','1/2','1/12'],'Jedna příznivá možnost ze šesti.'],
-[2,['Jaká je šance na dvě hlavy při dvou hodech mincí?','What is the chance of two heads in two coin tosses?','Wie hoch ist die Chance auf zweimal Kopf bei zwei Würfen?'],['25 %','50 %','33 %','75 %'],'0,5 × 0,5 = 0,25.'],
-[2,['Který součet padá dvěma kostkami nejčastěji?','Which total is most likely with two dice?','Welche Summe ist bei zwei Würfeln am wahrscheinlichsten?'],['7','6','8','12'],'Sedmičku dává 6 z 36 kombinací.'],
-[2,['Jak se nazývá nejčastější hodnota v souboru?','What is the most frequent value in a data set called?','Wie heißt der häufigste Wert eines Datensatzes?'],['Modus','Medián','Průměr','Rozptyl'],'Anglicky mode, německy Modalwert.'],
-[1,['Kolik členských států má Evropská unie?','How many member states does the EU have?','Wie viele Mitgliedstaaten hat die EU?'],['27','25','28','30'],'Po odchodu Británie v roce 2020 jich je 27.'],
-[2,['Kolik členských států má OSN?','How many member states does the UN have?','Wie viele Mitgliedstaaten hat die UNO?'],['193','154','175','212'],'Posledním byl přijat Jižní Súdán v roce 2011.'],
-[3,['Na kterém kontinentu žije asi 59 % lidstva?','Which continent is home to about 59% of humanity?','Auf welchem Kontinent leben etwa 59 % der Menschheit?'],['Asie|Asia|Asien','Afrika|Africa|Afrika','Evropa|Europe|Europa','Jižní Amerika|South America|Südamerika'],'Asie má přes 4,7 miliardy obyvatel.'],
-[3,['Kolik lidí stačí, aby šance na shodné narozeniny dvou z nich přesáhla 50 %?','How many people are needed for a over 50% chance of a shared birthday?','Wie viele Personen braucht es, damit ein gemeinsamer Geburtstag wahrscheinlicher als 50 % ist?'],['23','57','183','366'],'Jde o takzvaný narozeninový paradox.']
-],
-12:[
-[1,['Která řeka protéká Trutnovem?','Which river flows through Trutnov?','Welcher Fluss fließt durch Trutnov?'],['Úpa','Labe','Metuje','Jizera'],'Úpa pramení v Krkonoších.'],
-[1,['Které zvíře je spojeno s pověstí a znakem Trutnova?','Which creature is linked to Trutnov’s legend and coat of arms?','Welches Wesen gehört zur Sage und zum Wappen von Trutnov?'],['Drak|Dragon|Drache','Lev|Lion|Löwe','Medvěd|Bear|Bär','Orel|Eagle|Adler'],'Trutnovský drak je symbolem města.'],
-[1,['Čí socha zdobí kašnu na trutnovském náměstí?','Whose statue tops the fountain on Trutnov’s square?','Wessen Statue schmückt den Brunnen am Marktplatz?'],['Krakonoš|Krakonoš (Rübezahl)|Rübezahl','Karel IV.|Charles IV|Karl IV.','Jan Žižka|Jan Žižka|Jan Žižka','Josef II.|Joseph II|Joseph II.'],'Krakonošova kašna stojí na Krakonošově náměstí.'],
-[2,['Ve kterém roce vznikla Krakonošova kašna?','In which year was the Krakonoš Fountain built?','In welchem Jahr entstand der Rübezahlbrunnen?'],['1892','1792','1866','1918'],'Nahradila starší kašnu s drakem.'],
-[2,['Jak se jmenuje společenské centrum v Trutnově?','What is Trutnov’s cultural centre called?','Wie heißt das Kulturzentrum in Trutnov?'],['UFFO','ARCHA','FORUM','ALDIS'],'UFFO připomíná básníka Uffo Horna.'],
-[2,['Ve kterém roce se odehrála bitva u Trutnova?','In which year was the Battle of Trutnov fought?','In welchem Jahr war das Gefecht bei Trautenau?'],['1866','1848','1805','1914'],'Byla součástí prusko-rakouské války.'],
-[2,['Na kterém vrchu stojí Gablenzův pomník?','On which hill does the Gablenz monument stand?','Auf welchem Hügel steht das Gablenz-Denkmal?'],['Šibeník','Říp','Zvičina','Žaltman'],'Připomíná rakouského generála Gablenze.'],
-[2,['Jak se německy jmenuje Trutnov?','What is the German name of Trutnov?','Wie heißt Trutnov auf Deutsch?'],['Trautenau','Trübau','Troppau','Turnau'],'Troppau je Opava, Turnau je Turnov.'],
-[3,['Které muzeum sídlí v Trutnově?','Which museum is located in Trutnov?','Welches Museum befindet sich in Trutnov?'],['Muzeum Podkrkonoší','Muzeum Českého ráje','Muzeum Orlických hor','Muzeum Vysočiny'],'Muzeum Podkrkonoší se věnuje i bitvě z roku 1866.'],
-[3,['Kdo navrhl Krakonošovu kašnu?','Who designed the Krakonoš Fountain?','Wer entwarf den Rübezahlbrunnen?'],['Josef Kirschner','Josef V. Myslbek','Matyáš Braun','Jan Štursa'],'Kirschner byl profesorem trutnovské reálky.']
-]};
-let nq = 0;
-Object.entries(NEW_Q).forEach(([set, list]) => list.forEach(([diff, q, opts, fact]) => {
-  const k = (nq++ * 3) % 4;
-  const o = opts.map(s => s.split('|'));
-  const rot = [0,1,2,3].map(i => o[(i + 4 - k) % 4]);
-  const pick = l => rot.map(x => x[l] || x[0]);
-  QUESTIONS.push({ set: Number(set), topic: set === '11' ? 'statistika' : 'trutnov', diff,
-    visual: set === '11' ? SVG.chart : SVG.castle, q: q[0], options: pick(0), a: k, fact,
-    tr: { en: { q: q[1], options: pick(1) }, de: { q: q[2], options: pick(2) } } });
-}));
-
-const SET_NAMES = ['Klasika','Objevitelé','Letopisy','Laboratoř','Stadion','Kulturák','Vynálezci','Globetrotter','Mistři','Finále','Statistika','Trutnov'];
-const DONE_KEY = 'kviz_done_sets';
-let doneSets = [];
-try { doneSets = JSON.parse(localStorage.getItem(DONE_KEY)) || []; } catch (e) {}
-const saveDone = () => { try { localStorage.setItem(DONE_KEY, JSON.stringify(doneSets)); } catch (e) {} };
-const setBox = document.getElementById('set-options');
-setBox.className = 'grid grid-cols-3 gap-2';
-setBox.insertAdjacentHTML('afterend', '<button type="button" id="reset-done-btn" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-semibold">↺ Resetovat „hotovo“</button>');
-function renderSetButtons() {
-  setBox.innerHTML = SET_NAMES.map((name, i) => `<div class="space-y-1">
-    <button type="button" data-set="${i+1}" class="set-btn w-full py-2.5 rounded-xl font-bold text-xs sm:text-sm">${name}<span class="block text-[10px] opacity-80">${QUESTIONS.filter(q => q.set === i+1).length} ot.</span></button>
-    <label class="flex items-center justify-center gap-1.5 text-xs text-slate-300 cursor-pointer"><input type="checkbox" data-done="${i+1}" class="w-4 h-4 accent-emerald-500" ${doneSets.includes(i+1) ? 'checked' : ''}> Hotovo</label></div>`).join('');
-}
-renderSetButtons();
-setBox.addEventListener('change', e => {
-  const n = Number(e.target.dataset.done);
-  if (!n) return;
-  doneSets = doneSets.filter(x => x !== n);
-  if (e.target.checked) doneSets.push(n);
-  saveDone();
-});
-document.getElementById('reset-done-btn').addEventListener('click', () => {
-  doneSets = []; saveDone(); renderSetButtons(); updateSetUI();
-});
-
-// ===== Jazyk na mobilu =====
-const I18N = {
- cs:{join:'Připojit se ke hře',code:'Kód místnosti',name:'Tvé jméno / tým',enter:'Vstoupit do kvízu',room:'Místnost',score:'Skóre',wait:'Čekání na otázku…',hint:'Sleduj hlavní obrazovku.',leave:'Odpojit se z místnosti',q:'Otázka',sent:'Odpověď odeslána! Čekej na vyhodnocení…',ok:'✅ Správně!',no:'❌ Tentokrát to nevyšlo.',answer:'Správná odpověď:'},
- en:{join:'Join the game',code:'Room code',name:'Your name / team',enter:'Enter the quiz',room:'Room',score:'Score',wait:'Waiting for a question…',hint:'Watch the main screen.',leave:'Leave room',q:'Question',sent:'Answer sent! Wait for the result…',ok:'✅ Correct!',no:'❌ Not this time.',answer:'Correct answer:'},
- de:{join:'Spiel beitreten',code:'Raumcode',name:'Dein Name / Team',enter:'Zum Quiz',room:'Raum',score:'Punkte',wait:'Warten auf die Frage…',hint:'Schau auf den Hauptbildschirm.',leave:'Raum verlassen',q:'Frage',sent:'Antwort gesendet! Warte auf die Auflösung…',ok:'✅ Richtig!',no:'❌ Diesmal nicht.',answer:'Richtige Antwort:'}
-};
-let lang = 'cs';
-try { lang = localStorage.getItem('kviz_lang') || 'cs'; } catch (e) {}
-if (!I18N[lang]) lang = 'cs';
-let lastQ = null, lastR = null;
-function applyLang() {
-  const t = I18N[lang], $ = s => document.querySelector(s);
-  document.querySelectorAll('.lang-select').forEach(s => { s.value = lang; });
-  $('#join-modal h3').textContent = t.join;
-  const labels = document.querySelectorAll('#join-modal label[data-l]');
-  labels.forEach(l => { l.textContent = t[l.dataset.l]; });
-  $('#confirm-join-btn').textContent = t.enter;
-  $('#mobile-room-label').previousSibling.textContent = t.room + ' ';
-  $('#mobile-player-score').previousElementSibling.textContent = t.score;
-  $('#mobile-waiting-box h3').textContent = t.wait;
-  $('#mobile-waiting-box p').textContent = t.hint;
-  $('#mobile-leave-btn').textContent = t.leave;
-  if (!lastQ) return;
-  const x = (lastQ.tr && lastQ.tr[lang]) || { q: lastQ.text, options: lastQ.options };
-  $('#mobile-q-counter').textContent = `${t.q} ${lastQ.number}/${lastQ.total}`;
-  $('#mobile-q-text').textContent = x.q;
-  document.querySelectorAll('button[data-mobile-opt]').forEach(b => { b.lastElementChild.textContent = x.options[b.dataset.mobileOpt]; });
-  const fb = $('#mobile-feedback-box');
-  if (lastR) {
-    const ok = mobileHasAnswered && mobileSelectedIdx === lastR.correctIndex;
-    const extra = lang === 'cs' || !lastQ.tr ? (lastR.fact || '') : `${t.answer} ${x.options[lastR.correctIndex]}`;
-    fb.textContent = `${ok ? t.ok : t.no} ${extra}`;
-  } else if (mobileHasAnswered) fb.textContent = t.sent;
-}
-
-const SEL = '<select class="lang-select w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white font-bold" aria-label="Language"><option value="cs">🇨🇿 Čeština</option><option value="en">🇬🇧 English</option><option value="de">🇩🇪 Deutsch</option></select>';
-document.getElementById('mobile-waiting-box').insertAdjacentHTML('beforebegin', SEL);
-const joinLabels = document.querySelectorAll('#join-modal label');
-joinLabels[0].dataset.l = 'code';
-joinLabels[1].dataset.l = 'name';
-joinLabels[0].parentElement.insertAdjacentHTML('beforebegin', SEL);
-document.querySelectorAll('.lang-select').forEach(s => s.addEventListener('change', () => {
-  lang = s.value;
-  try { localStorage.setItem('kviz_lang', lang); } catch (e) {}
-  applyLang();
-}));
-
-updateSetUI = function () {
-  setBox.querySelectorAll('.set-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.set) === state.selectedSet));
-  setSummary.textContent = `Vybrána sada „${SET_NAMES[state.selectedSet - 1]}“ (${QUESTIONS.filter(q => q.set === state.selectedSet).length} otázek).`;
-};
-setBox.previousElementSibling.lastChild.textContent = ' Sada otázek';
-document.querySelector('#home-btn p').textContent = '12 sad • Režim promítání (F11)';
-const saved0 = loadSavedState();
-if (saved0 && saved0.selectedSet > 10 && saved0.selectedSet <= 12) state.selectedSet = saved0.selectedSet;
-
-const origRender = renderQuestion;
-renderQuestion = function (keep) {
-  origRender(keep);
-  const q = getCurrentQuestion();
-  if (q) document.getElementById('q-set-badge').textContent = SET_NAMES[q.set - 1];
-};
-const origBanner = refreshResumeBanner;
-refreshResumeBanner = function () {
-  origBanner();
-  resumeInfo.textContent = resumeInfo.textContent.replace(/^Sada (\d+)/, (m, n) => SET_NAMES[n - 1] || m);
-};
-broadcastQuestion = function () {
-  const q = getCurrentQuestion();
-  if (!onlineChannel || onlineMode !== 'host' || !q) return;
-  onlineChannel.send({ type: 'broadcast', event: 'question', payload: {
-    key: `${state.selectedSet}-${state.currentIndex}`, number: state.currentIndex + 1,
-    total: state.quizQuestionIndices.length, diff: q.diff, text: q.q, options: q.options, tr: q.tr || null
-  } });
-};
-const origJoin = joinAsPlayer;
-joinAsPlayer = function (code, name) {
-  origJoin(code, name);
-  if (!onlineChannel) return;
-  lastQ = null; lastR = null;
-  onlineChannel
-    .on('broadcast', { event: 'question' }, ({ payload }) => { lastQ = payload; lastR = null; applyLang(); })
-    .on('broadcast', { event: 'reveal' }, ({ payload }) => { lastR = payload; applyLang(); });
-};
-document.getElementById('mobile-options-grid').addEventListener('click', applyLang);
-applyLang();
-// ===== Překlad sady Klasika (EN|DE|4 možnosti; "*" = možnosti beze změny, "~" dělí EN a DE) =====
-;`Which country is the largest by area?|Welches Land hat die größte Fläche?|Canada~Kanada|China|Russia~Russland|USA
-Which is the largest ocean?|Welcher Ozean ist der größte?|Atlantic~Atlantik|Indian~Indischer Ozean|Pacific~Pazifik|Arctic~Arktischer Ozean
-About what share of Earth is covered by water?|Wie viel der Erde ist mit Wasser bedeckt?|*
-How high is Mount Everest?|Wie hoch ist der Mount Everest?|*
-Which is the largest hot desert?|Welche ist die größte heiße Wüste?|Gobi|Kalahari|Sahara|Atacama
-What is the area of the Czech Republic?|Wie groß ist die Fläche Tschechiens?|*
-Which country has the most natural lakes?|Welches Land hat die meisten natürlichen Seen?|Finland~Finnland|Russia~Russland|Canada~Kanada|Norway~Norwegen
-With which country does Czechia share its longest border?|Mit welchem Land hat Tschechien die längste Grenze?|Poland~Polen|Germany~Deutschland|Austria~Österreich|Slovakia~Slowakei
-Which capital lies on the Danube?|Welche Hauptstadt liegt an der Donau?|Prague~Prag|Vienna~Wien|Warsaw~Warschau|Berlin
-On which continent is the Atacama Desert?|Auf welchem Kontinent liegt die Atacama-Wüste?|Africa~Afrika|Asia~Asien|South America~Südamerika|Australia~Australien
-When was Czechoslovakia founded?|Wann entstand die Tschechoslowakei?|*
-Which king founded Charles University in 1348?|Welcher König gründete 1348 die Karlsuniversität?|Ottokar II~Ottokar II.|Wenceslaus IV~Wenzel IV.|Charles IV~Karl IV.|George of Poděbrady~Georg von Podiebrad
-When did World War II begin?|Wann begann der Zweite Weltkrieg?|*
-Who painted the Mona Lisa?|Wer malte die Mona Lisa?|Vincent van Gogh|Michelangelo|Leonardo da Vinci|Pablo Picasso
-When did the Velvet Revolution begin?|Wann begann die Samtene Revolution?|*
-When did Neil Armstrong walk on the Moon?|Wann betrat Neil Armstrong den Mond?|*
-When did the Titanic sink?|Wann sank die Titanic?|*
-When was the Eiffel Tower completed?|Wann wurde der Eiffelturm fertiggestellt?|*
-How many canvases make up Mucha’s Slav Epic?|Wie viele Gemälde umfasst Muchas Slawisches Epos?|*
-When did the Czech and Slovak Republics become independent?|Wann wurden Tschechien und die Slowakei selbstständig?|*
-How many planets are in the Solar System?|Wie viele Planeten hat das Sonnensystem?|*
-Which is the “red planet”?|Welcher ist der „rote Planet“?|Mercury~Merkur|Venus|Mars|Jupiter
-What is the chemical symbol for gold?|Was ist das chemische Symbol für Gold?|*
-How many chromosomes does a human body cell have?|Wie viele Chromosomen hat eine Körperzelle des Menschen?|*
-How many bones does an adult have?|Wie viele Knochen hat ein Erwachsener?|*
-What is the speed of light in a vacuum?|Wie schnell ist Licht im Vakuum?|*
-What share of the atmosphere is nitrogen?|Wie hoch ist der Stickstoffanteil der Luft?|*
-At what temperature does water boil?|Bei welcher Temperatur siedet Wasser?|*
-How long does sunlight take to reach Earth?|Wie lange braucht das Sonnenlicht zur Erde?|2 minutes~2 Minuten|8 minutes~8 Minuten|24 minutes~24 Minuten|60 minutes~60 Minuten
-Who formulated the law of universal gravitation?|Wer formulierte das Gravitationsgesetz?|Albert Einstein|Isaac Newton|Charles Darwin|Niels Bohr
-How many rings are in the Olympic symbol?|Wie viele Ringe hat das olympische Symbol?|*
-How many players per team are on a football pitch?|Wie viele Spieler pro Team stehen beim Fußball auf dem Feld?|*
-How long is one period in ice hockey?|Wie lange dauert ein Drittel im Eishockey?|15 minutes~15 Minuten|20 minutes~20 Minuten|25 minutes~25 Minuten|30 minutes~30 Minuten
-When did Czech hockey players win Olympic gold in Nagano?|Wann gewann Tschechien in Nagano Eishockey-Gold?|*
-What is the official marathon distance?|Wie lang ist ein Marathon?|*
-What is Usain Bolt’s 100 m world record?|Wie lautet Usain Bolts Weltrekord über 100 m?|*
-Which city hosted the 2024 Summer Olympics?|Welche Stadt war 2024 Gastgeber der Sommerspiele?|Tokyo~Tokio|Paris|London|Los Angeles
-How many points is a shot from beyond the arc?|Wie viele Punkte zählt ein Dreierwurf?|2 points~2 Punkte|3 points~3 Punkte|4 points~4 Punkte|5 points~5 Punkte
-How many basketball players per team are on court?|Wie viele Basketballer pro Team sind auf dem Feld?|*
-How many holes does a standard golf course have?|Wie viele Löcher hat ein Golfplatz?|*
-How many main Harry Potter books are there?|Wie viele Harry-Potter-Hauptbände gibt es?|*
-How many Oscars did The Return of the King win?|Wie viele Oscars gewann „Die Rückkehr des Königs“?|*
-Which band recorded “Bohemian Rhapsody”?|Welche Band nahm „Bohemian Rhapsody“ auf?|The Beatles|Pink Floyd|Queen|The Rolling Stones
-Who wrote The Good Soldier Švejk?|Wer schrieb „Der brave Soldat Schwejk“?|Karel Čapek|Jaroslav Hašek|Bohumil Hrabal|Karel Poláček
-Who composed the “New World” Symphony?|Wer komponierte die Sinfonie „Aus der Neuen Welt“?|Bedřich Smetana|Antonín Dvořák|Leoš Janáček|Josef Suk
-What is the moon in Avatar called?|Wie heißt der Mond in „Avatar“?|Tatooine|Pandora|Arrakis|Krypton
-Which author introduced the word “robot” in R.U.R.?|Welcher Autor führte in R.U.R. das Wort „Roboter“ ein?|Karel Čapek|Václav Havel|Ladislav Smoljak|Jan Werich
-How many strings does a standard guitar have?|Wie viele Saiten hat eine normale Gitarre?|*
-What is Jan Hřebejk’s cult film from 1999?|Wie heißt Jan Hřebejks Kultfilm von 1999?|Loners~Einzelgänger|Cosy Dens~Kuschelnester|Kolya~Kolya|The Elementary School~Die Volksschule
-Who wrote “Romeo and Juliet”?|Wer schrieb „Romeo und Julia“?|William Shakespeare|Victor Hugo|J. W. Goethe|L. Tolstoy~L. Tolstoi
-How many dots are on a die in total?|Wie viele Augen hat ein Würfel insgesamt?|*
-How many hours are in a week?|Wie viele Stunden hat eine Woche?|*
-How many minutes are in a day?|Wie viele Minuten hat ein Tag?|*
-About how many people live on Earth?|Wie viele Menschen leben ungefähr auf der Erde?|6.2 billion~6,2 Milliarden|7.1 billion~7,1 Milliarden|8.2 billion~8,2 Milliarden|9.8 billion~9,8 Milliarden
-What do the angles of a triangle add up to?|Wie groß ist die Winkelsumme im Dreieck?|*
-What is the best-selling video game of all time?|Welches ist das meistverkaufte Videospiel?|Fortnite|Minecraft|Tetris|GTA V
-How many squares does a chessboard have?|Wie viele Felder hat ein Schachbrett?|*
-What share of people live in the Northern Hemisphere?|Wie viele Menschen leben auf der Nordhalbkugel?|About 50%~Etwa 50 %|About 68%~Etwa 68 %|About 88%~Etwa 88 %|About 97%~Etwa 97 %
-How many seconds are in an hour?|Wie viele Sekunden hat eine Stunde?|*
-What is pi rounded to two decimals?|Was ist Pi auf zwei Nachkommastellen?|3.12~3,12|3.14~3,14|3.16~3,16|3.18~3,18`.split('\n').forEach((line, idx) => {
-  const [en, de, ...o] = line.split('|');
-  const q = QUESTIONS[idx];
-  const make = (l, text) => {
-    if (o[0] === '*') return { q: text, options: q.options };
-    const a = o.map(s => s.split('~')[l] || s);
-    // stejné promíchání jako u českých možností
-    for (let i = a.length - 1; i > 0; i--) {
-      const j = (idx * 7 + i * 3 + 5) % (i + 1);
-      [a[i], a[j]] = [a[j], a[i]];
-    }
-    return { q: text, options: a };
-  };
-  q.tr = { en: make(0, en), de: make(1, de) };
-});
-// ===== Bez opakování =====
-const seen = new Set(), perTopic = {};
-QUESTIONS.filter(q => q.set >= 2 && q.set <= 10).forEach(q => {
-  if (seen.has(q.q)) { q.set = 0; return; }
-  seen.add(q.q);
-  const n = perTopic[q.topic] = (perTopic[q.topic] || 0) + 1;
-  q.set = 2 + Math.floor((n - 1) / 10);
-});
-const hideEmpty = () => setBox.querySelectorAll('[data-set]').forEach(b => {
-  b.parentElement.hidden = !QUESTIONS.some(q => q.set === Number(b.dataset.set));
-});
-const renderAll = renderSetButtons;
-renderSetButtons = () => { renderAll(); hideEmpty(); };
-const updateUI = updateSetUI;
-updateSetUI = () => {
-  if (!QUESTIONS.some(q => q.set === state.selectedSet)) state.selectedSet = 1;
-  updateUI();
-};
-renderSetButtons();
-
-      // ===== Překlad sady Objevitelé =====
-;Object.entries({
-geo:`Which is the world’s highest seat of government?|Welcher Regierungssitz liegt weltweit am höchsten?|*
-Which river flows through the most countries (10)?|Welcher Fluss durchfließt die meisten Länder (10)?|Rhine~Rhein|Danube~Donau|Nile~Nil|Amazon~Amazonas
-Which is the smallest country?|Welches ist das kleinste Land?|Monaco|Vatican City~Vatikanstadt|Nauru|San Marino
-In which ocean is the Mariana Trench?|In welchem Ozean liegt der Marianengraben?|Pacific~Pazifik|Indian~Indischer Ozean|Atlantic~Atlantik|Arctic~Arktischer Ozean
-Which country has the most time zones (12)?|Welches Land hat die meisten Zeitzonen (12)?|Russia~Russland|USA|France~Frankreich|Australia~Australien
-Which mountains separate Europe and Asia?|Welches Gebirge trennt Europa und Asien?|Alps~Alpen|Caucasus~Kaukasus|Urals~Ural|Carpathians~Karpaten
-Which city lies in both Europe and Asia?|Welche Stadt liegt in Europa und Asien?|Cairo~Kairo|Istanbul|Athens~Athen|Baku
-Which country has over 180,000 lakes?|Welches Land hat über 180 000 Seen?|Sweden~Schweden|Finland~Finnland|Estonia~Estland|Ireland~Irland
-Which is the longest river in Czechia?|Welcher ist der längste Fluss Tschechiens?|Elbe|Vltava~Moldau|Morava~March|Oder
-What is the capital of Australia?|Was ist die Hauptstadt Australiens?|*`,
-his:`Who invented Europe’s first working printing press?|Wer erfand den ersten Buchdruck Europas?|Galileo Galilei|Johannes Gutenberg|Thomas Edison|Nikola Tesla
-When did the Berlin Wall fall?|Wann fiel die Berliner Mauer?|*
-Which ancient wonder still stands?|Welches antike Weltwunder steht noch?|Colossus of Rhodes~Koloss von Rhodos|Hanging Gardens~Hängende Gärten|Great Pyramid of Giza~Cheops-Pyramide|Lighthouse of Alexandria~Leuchtturm von Alexandria
-Who was the first Czechoslovak president?|Wer war der erste tschechoslowakische Präsident?|*
-When were the first modern Olympics held?|Wann fanden die ersten Olympischen Spiele der Neuzeit statt?|*
-Which expedition first sailed around the world?|Welche Expedition umsegelte als erste die Welt?|Columbus’s~Die von Kolumbus|Magellan’s~Die von Magellan|Cook’s~Die von Cook|Vasco da Gama’s~Die von Vasco da Gama
-When did Columbus reach America?|Wann erreichte Kolumbus Amerika?|*
-Who was the first human in space?|Wer war der erste Mensch im All?|Neil Armstrong|Yuri Gagarin~Juri Gagarin|Buzz Aldrin|Alan Shepard
-In which year did World War I end?|In welchem Jahr endete der Erste Weltkrieg?|*
-Which city did Vesuvius destroy in AD 79?|Welche Stadt zerstörte der Vesuv 79 n. Chr.?|Rome~Rom|Pompeii~Pompeji|Athens~Athen|Carthage~Karthago`,
-sci:`Which element has the symbol “O”?|Welches Element hat das Symbol „O“?|Osmium|Oxygen~Sauerstoff|Gold|Lead~Blei
-Which is the nearest star after the Sun?|Welcher Stern ist nach der Sonne am nächsten?|Sirius|Proxima Centauri|Betelgeuse~Beteigeuze|Vega~Wega
-What is the largest mammal?|Welches ist das größte Säugetier?|African elephant~Afrikanischer Elefant|Sperm whale~Pottwal|Blue whale~Blauwal|Orca
-How many hearts does an octopus have?|Wie viele Herzen hat ein Krake?|*
-Which metal is liquid at room temperature?|Welches Metall ist bei Raumtemperatur flüssig?|Gallium|Mercury~Quecksilber|Lead~Blei|Tin~Zinn
-How do plants make sugar using light?|Wie erzeugen Pflanzen mit Licht Zucker?|Respiration~Atmung|Photosynthesis~Photosynthese|Fermentation~Gärung|Oxidation
-Which planet is closest to the Sun?|Welcher Planet ist der Sonne am nächsten?|Venus|Mercury~Merkur|Mars|Earth~Erde
-What is the hardest natural mineral?|Welches ist das härteste natürliche Mineral?|Corundum~Korund|Quartz~Quarz|Diamond~Diamant|Topaz~Topas
-Which gas do plants absorb in photosynthesis?|Welches Gas nehmen Pflanzen bei der Photosynthese auf?|Oxygen~Sauerstoff|Carbon dioxide~Kohlendioxid|Nitrogen~Stickstoff|Methane~Methan
-Which is the largest planet?|Welcher ist der größte Planet?|Saturn|Jupiter|Neptune~Neptun|Uranus`,
-spo:`How many volleyball players per team are on court?|Wie viele Volleyballer pro Team sind auf dem Feld?|*
-On what surface is Roland Garros played?|Auf welchem Belag wird Roland Garros gespielt?|Grass~Rasen|Clay~Sand|Hard court~Hartplatz|Carpet~Teppich
-What is the NHL trophy called?|Wie heißt die Trophäe der NHL?|*
-How long is one lap of an athletics track?|Wie lang ist eine Runde auf der Laufbahn?|*
-Which sport uses granite stones and brooms?|Welcher Sport nutzt Granitsteine und Besen?|Curling|Bandy|Skeleton|Ringette
-How many points is a football win worth?|Wie viele Punkte gibt ein Sieg im Fußball?|*
-Which cycling race traditionally ends in Paris?|Welches Radrennen endet traditionell in Paris?|Giro|Tour de France|Vuelta|Peace Race~Friedensfahrt
-How many outfield players does a handball team have?|Wie viele Feldspieler hat ein Handballteam?|*
-Which country has won the most football World Cups?|Welches Land wurde am häufigsten Fußballweltmeister?|Germany~Deutschland|Italy~Italien|Brazil~Brasilien|Argentina~Argentinien
-What is London’s famous tennis tournament?|Wie heißt das berühmte Tennisturnier in London?|*`,
-tec:`How many days are in a leap year?|Wie viele Tage hat ein Schaltjahr?|*
-How long is a sidereal day on Earth?|Wie lange dauert ein Sterntag auf der Erde?|*
-About what share of people are left-handed?|Wie viele Menschen sind ungefähr Linkshänder?|About 2%~Etwa 2 %|About 10%~Etwa 10 %|About 25%~Etwa 25 %|About 35%~Etwa 35 %
-How many ossicles are in one human ear?|Wie viele Gehörknöchelchen hat ein Ohr?|*
-How many edges does a cube have?|Wie viele Kanten hat ein Würfel?|*
-How many degrees is a full circle?|Wie viel Grad hat ein Vollkreis?|*
-How many teeth are in a full adult set?|Wie viele Zähne hat ein vollständiges Gebiss?|*
-How many months have exactly 31 days?|Wie viele Monate haben genau 31 Tage?|*
-What is the square root of 144?|Was ist die Quadratwurzel aus 144?|*
-How many centimetres are in a kilometre?|Wie viele Zentimeter hat ein Kilometer?|*`
-}).forEach(([key, text]) => text.split('\n').forEach((line, i) => {
-  const [en, de, ...o] = line.split('|');
-  const [cz, orig] = EXTRA_SETS_DATA[key][i];
-  QUESTIONS.filter(q => q.q === cz).forEach(q => {
-    const make = (l, t) => ({ q: t, options: o[0] === '*' ? q.options : q.options.map(x => { const s = o[orig.indexOf(x)]; return s.split('~')[l] || s; }) });
-    q.tr = { en: make(0, en), de: make(1, de) };
-  });
-}));
-
-      // ===== Překlad sady Letopisy + kultura sady Objevitelé, opravy =====
-;[[10,'geo',`Which is the highest mountain in Czechia?|Welcher ist der höchste Berg Tschechiens?|Praděd~Altvater|Sněžka~Schneekoppe|Lysá hora|Klínovec~Keilberg
-Which is the coldest and driest continent?|Welcher Kontinent ist der kälteste und trockenste?|Asia~Asien|Antarctica~Antarktis|Europe~Europa|North America~Nordamerika
-Which is the deepest lake in the world?|Welcher See ist der tiefste der Welt?|Tanganyika~Tanganjikasee|Baikal~Baikalsee|Victoria~Victoriasee|Superior~Oberer See
-Which South American country is the largest?|Welches Land Südamerikas ist das größte?|Argentina~Argentinien|Colombia~Kolumbien|Brazil~Brasilien|Peru
-Which canal links the Atlantic and the Pacific?|Welcher Kanal verbindet Atlantik und Pazifik?|Suez~Suezkanal|Panama~Panamakanal|Kiel~Nord-Ostsee-Kanal|Corinth~Kanal von Korinth
-Which European country is famous for its fjords?|Welches Land Europas ist für seine Fjorde bekannt?|Denmark~Dänemark|Norway~Norwegen|Sweden~Schweden|Iceland~Island
-What is the capital of Iceland?|Was ist die Hauptstadt Islands?|*
-Which sea lies between Europe and Africa?|Welches Meer liegt zwischen Europa und Afrika?|Black Sea~Schwarzes Meer|Mediterranean~Mittelmeer|Red Sea~Rotes Meer|Baltic Sea~Ostsee
-Which country is on the Apennine Peninsula?|Welches Land liegt auf der Apenninenhalbinsel?|Spain~Spanien|Greece~Griechenland|Italy~Italien|Portugal
-Which river flows through Paris?|Welcher Fluss fließt durch Paris?|Loire|Seine|Rhône|Garonne`],
-[10,'his',`Which civilisation built Machu Picchu?|Welche Kultur erbaute Machu Picchu?|Aztecs~Azteken|Maya|Inca~Inka|Olmecs~Olmeken
-When did Prague’s metro (line C) open?|Wann wurde die Prager Metro (Linie C) eröffnet?|*
-Who composed the music of the Czech anthem?|Wer komponierte die tschechische Hymne?|*
-Who made the first powered, controlled flight in 1903?|Wem gelang 1903 der erste gesteuerte Motorflug?|Wright brothers~Brüder Wright|Montgolfier brothers~Brüder Montgolfier|L. Blériot|F. Zeppelin
-Which ruler was called the “Sun King”?|Welcher Herrscher hieß „Sonnenkönig“?|Louis XIV~Ludwig XIV.|Louis XVI~Ludwig XVI.|Charles V~Karl V.|Napoleon
-When did the French Revolution begin?|Wann begann die Französische Revolution?|*
-Which empire built the Colosseum?|Welches Reich erbaute das Kolosseum?|Greek~Griechisches|Roman~Römisches|Persian~Persisches|Byzantine~Byzantinisches
-Who proposed the heliocentric system?|Wer vertrat das heliozentrische Weltbild?|Nicolaus Copernicus~Nikolaus Kopernikus|Ptolemy~Ptolemäus|Archimedes|Euclid~Euklid
-In which year did World War II end?|In welchem Jahr endete der Zweite Weltkrieg?|*
-Which battle was fought at Vítkov in 1420?|Welche Schlacht fand 1420 am Vítkov statt?|Lipany~Schlacht bei Lipan|Vítkov Hill~Schlacht am Veitsberg|White Mountain~Schlacht am Weißen Berg|Sudoměř~Schlacht bei Sudomierz`],
-[10,'sci',`What is the unit of electrical resistance?|Was ist die Einheit des elektrischen Widerstands?|Ampere~Ampere|Volt|Ohm|Watt
-Which organ pumps blood?|Welches Organ pumpt das Blut?|Lungs~Lunge|Liver~Leber|Heart~Herz|Kidneys~Nieren
-What is the fastest land animal?|Welches ist das schnellste Landtier?|Lion~Löwe|Cheetah~Gepard|Antelope~Antilope|Tiger
-At what temperature does pure water freeze?|Bei welcher Temperatur gefriert reines Wasser?|*
-Which element strengthens bones and teeth?|Welches Element stärkt Knochen und Zähne?|Iron~Eisen|Calcium~Kalzium|Potassium~Kalium|Sodium~Natrium
-What makes human blood red?|Was macht menschliches Blut rot?|Water~Wasser|Haemoglobin~Hämoglobin|Calcium~Kalzium|Salt~Salz
-Which planet has the most prominent rings?|Welcher Planet hat die auffälligsten Ringe?|Jupiter|Saturn|Uranus|Neptune~Neptun
-What force keeps us on Earth?|Welche Kraft hält uns auf der Erde?|Magnetism~Magnetismus|Gravity~Schwerkraft|Friction~Reibung|Centrifugal force~Fliehkraft
-How many chambers does the human heart have?|Wie viele Kammern und Vorhöfe hat das Herz?|*
-Which vitamin does skin make in sunlight?|Welches Vitamin bildet die Haut bei Sonne?|Vitamin A|Vitamin B12|Vitamin C|Vitamin D`],
-[10,'spo',`How many sets must a man win at a Grand Slam?|Wie viele Sätze braucht ein Mann beim Grand Slam zum Sieg?|*
-In which sport did Jaromír Jágr excel?|In welchem Sport glänzte Jaromír Jágr?|Football~Fußball|Ice hockey~Eishockey|Tennis|Basketball
-How many points is a touchdown worth?|Wie viele Punkte zählt ein Touchdown?|*
-How long is one half of a football match?|Wie lange dauert eine Halbzeit im Fußball?|*
-Which sport uses a table, a small ball, bats and a net?|Welcher Sport nutzt Tisch, kleinen Ball, Schläger und Netz?|Tennis|Badminton|Squash|Table tennis~Tischtennis
-Which country hosted the 2022 Winter Olympics?|Welches Land richtete die Winterspiele 2022 aus?|South Korea~Südkorea|China|Russia~Russland|Canada~Kanada
-How many rounds is a boxing title fight?|Wie viele Runden hat ein Box-Titelkampf?|*
-Who is the most famous Czech javelin thrower?|Wer ist die berühmteste tschechische Speerwerferin?|*
-How many players per team in rugby union?|Wie viele Spieler pro Team hat Rugby Union?|*
-In which sport is there a “yellow jersey”?|In welchem Sport gibt es das „Gelbe Trikot“?|Athletics~Leichtathletik|Cycling~Radsport|Skiing~Skisport|Swimming~Schwimmen`],
-[10,'tec',`How many letters are in the basic English alphabet?|Wie viele Buchstaben hat das englische Alphabet?|*
-How many vertices does a regular hexagon have?|Wie viele Ecken hat ein regelmäßiges Sechseck?|*
-How many seconds are in a quarter of an hour?|Wie viele Sekunden hat eine Viertelstunde?|*
-How many cards are in a French deck without jokers?|Wie viele Karten hat ein französisches Blatt ohne Joker?|*
-How many zeros does one billion have?|Wie viele Nullen hat eine Milliarde?|*
-How many days are in Q1 of a common year?|Wie viele Tage hat das erste Quartal eines Normaljahres?|*
-How long is a nautical mile?|Wie lang ist eine Seemeile?|1.61 km~1,61 km|1.85 km~1,85 km|2.05 km~2,05 km|2.25 km~2,25 km
-How many bits make one byte?|Wie viele Bit hat ein Byte?|*
-What does “WWW” stand for?|Wofür steht „WWW“?|World Wide Web|Web World Wide|Wide Web World|World Web Window
-Which company develops Android?|Welches Unternehmen entwickelt Android?|Apple|Google|Microsoft|Samsung`],
-[0,'kul',`Who painted “The Starry Night”?|Wer malte die „Sternennacht“?|Claude Monet|Vincent van Gogh|Salvador Dalí|Edvard Munch
-Who composed “Má vlast” (My Homeland)?|Wer komponierte „Mein Vaterland“?|*
-What is the first part of The Lord of the Rings?|Wie heißt der erste Teil von „Der Herr der Ringe“?|The Two Towers~Die zwei Türme|The Fellowship of the Ring~Die Gefährten|The Return of the King~Die Rückkehr des Königs|The Hobbit~Der Hobbit
-Who wrote the “Dune” series?|Wer schrieb die „Dune“-Reihe?|*
-Who directed “Jurassic Park” (1993)?|Wer führte Regie bei „Jurassic Park“ (1993)?|*
-Who created the cartoon Little Mole?|Wer erschuf den Kleinen Maulwurf?|*
-How many keys does a concert piano have?|Wie viele Tasten hat ein Konzertflügel?|*
-Who wrote “The Little Prince”?|Wer schrieb „Der kleine Prinz“?|*
-Who created Sherlock Holmes?|Wer erschuf Sherlock Holmes?|*
-Which Czech singer sings “Lásko má, já stůňu”?|Welche tschechische Sängerin singt „Lásko má, já stůňu“?|*`],
-[10,'kul',`Who painted “The Scream”?|Wer malte „Der Schrei“?|*
-Who composed “Für Elise”?|Wer komponierte „Für Elise“?|*
-Who is the main hero of The Matrix?|Wie heißt die Hauptfigur in „Matrix“?|*
-Who wrote the novel “1984”?|Wer schrieb den Roman „1984“?|*
-Which band sang “Yesterday”?|Welche Band sang „Yesterday“?|*
-Who directed “Titanic” (1997)?|Wer führte Regie bei „Titanic“ (1997)?|*
-Who wrote the play “The White Disease”?|Wer schrieb das Drama „Die weiße Krankheit“?|*
-How many strings does a violin have?|Wie viele Saiten hat eine Geige?|*
-Which singer is called the “King of Pop”?|Welcher Sänger heißt „King of Pop“?|*
-Which city is home to Hollywood?|In welcher Stadt liegt Hollywood?|*`]
-].forEach(([start, key, text]) => text.split('\n').forEach((line, i) => {
-  const [en, de, ...o] = line.split('|');
-  const [cz, orig] = EXTRA_SETS_DATA[key][start + i];
-  QUESTIONS.filter(q => q.q === cz).forEach(q => {
-    const make = (l, t) => ({ q: t, options: o[0] === '*' ? q.options : q.options.map(x => { const s = o[orig.indexOf(x)]; return s.split('~')[l] || s; }) });
-    q.tr = { en: make(0, en), de: make(1, de) };
-  });
-}));
-// opravy nejednoznačných otázek
-QUESTIONS.forEach(q => {
-  if (q.q.startsWith('Který sport se hraje na kurtu')) q.q = 'Který sport se hraje na stole s malým míčkem, pálkami a síťkou?';
-  if (q.q.startsWith('Která společnost vytvořila operační')) q.q = 'Která společnost vyvíjí operační systém Android?';
-});
-
-      // ===== Sada Laboratoř: opravy a překlad =====
-{
-const ren = { 'Bába Jaga':'Bludička', 'Jezibaba':'Ježibaba', 'Čarodějka':'Rusalka', 'Maleficient':'Meluzína' };
-const witch = EXTRA_SETS_DATA.kul[21];
-witch[1] = witch[1].map(x => ren[x] || x);
-QUESTIONS.filter(q => q.q === witch[0]).forEach(q => { q.options = q.options.map(x => ren[x] || x); });
-[['geo',`What is the capital of Japan?|Was ist die Hauptstadt Japans?|Kyoto~Kyoto|Osaka|Tokyo~Tokio|Nagoya
-Which continent has the most countries?|Welcher Kontinent hat die meisten Staaten?|Asia~Asien|Europe~Europa|Africa~Afrika|South America~Südamerika
-Which country borders Czechia to the east?|Welches Land grenzt im Osten an Tschechien?|Poland~Polen|Austria~Österreich|Slovakia~Slowakei|Germany~Deutschland
-What is the capital of Brazil?|Was ist die Hauptstadt Brasiliens?|*
-Which is the highest mountain in Africa?|Welcher ist der höchste Berg Afrikas?|Mount Kenya|Kilimanjaro~Kilimandscharo|Ras Dashen~Ras Daschän|Stanley
-Which country lies in the Pyrenees between France and Spain?|Welches Land liegt in den Pyrenäen?|Monaco|Andorra|Liechtenstein|Luxembourg~Luxemburg
-Which is the largest island (excluding Australia)?|Welche ist die größte Insel (ohne Australien)?|Madagascar~Madagaskar|Borneo|Greenland~Grönland|New Guinea~Neuguinea
-What is the capital of Canada?|Was ist die Hauptstadt Kanadas?|*
-Which river flows through London?|Welcher Fluss fließt durch London?|Severn|Thames~Themse|Trent|Clyde
-Which country has Cairo as its capital?|Welches Land hat Kairo als Hauptstadt?|Morocco~Marokko|Algeria~Algerien|Egypt~Ägypten|Tunisia~Tunesien`],
-['his',`Who was the first woman to win a Nobel Prize?|Wer erhielt als erste Frau einen Nobelpreis?|Rosalind Franklin|Marie Curie|Ada Lovelace|Lise Meitner
-Which century is called the age of steam?|Welches Jahrhundert heißt Zeitalter des Dampfes?|17th~17. Jahrhundert|18th~18. Jahrhundert|19th~19. Jahrhundert|20th~20. Jahrhundert
-Who founded the Přemyslid dynasty, by legend?|Wer begründete der Sage nach die Přemysliden?|Krok|Přemysl the Ploughman~Přemysl der Pflüger|Bořivoj|Wenceslaus~Wenzel
-Which ancient state lay in Mesopotamia?|Welcher antike Staat lag in Mesopotamien?|Babylonia~Babylonien|Carthage~Karthago|Phoenicia~Phönizien|Sparta
-When was NATO founded?|Wann wurde die NATO gegründet?|*
-What was the capital of the Soviet Union?|Was war die Hauptstadt der Sowjetunion?|Saint Petersburg~Sankt Petersburg|Moscow~Moskau|Kyiv~Kiew|Minsk
-Who led the Czech Reformation in the 15th century?|Wer führte die böhmische Reformation an?|J. A. Comenius~J. A. Comenius|Jan Hus|Jan Žižka|Charles IV~Karl IV.
-Who patented the telephone?|Wer ließ das Telefon patentieren?|*
-When was the State of Israel founded?|Wann wurde der Staat Israel gegründet?|*
-Who discovered the sea route to India?|Wer entdeckte den Seeweg nach Indien?|Vasco da Gama|Christopher Columbus~Christoph Kolumbus|James Cook|Marco Polo`],
-['sci',`What is the chemical symbol for sodium?|Was ist das Symbol für Natrium?|*
-What state is nitrogen at room temperature?|Welchen Aggregatzustand hat Stickstoff bei Raumtemperatur?|Solid~Fest|Liquid~Flüssig|Gas~Gasförmig|Plasma
-Which is the lightest gas?|Welches ist das leichteste Gas?|Helium|Hydrogen~Wasserstoff|Nitrogen~Stickstoff|Oxygen~Sauerstoff
-How many legs does a spider have?|Wie viele Beine hat eine Spinne?|*
-Which organ filters blood and makes urine?|Welches Organ filtert das Blut und bildet Urin?|Liver~Leber|Kidneys~Nieren|Spleen~Milz|Stomach~Magen
-What is the largest bone in the human body?|Welcher ist der größte Knochen des Menschen?|Shin bone~Schienbein|Upper arm bone~Oberarmknochen|Thigh bone~Oberschenkelknochen|Pelvis~Beckenknochen
-What is normal human body temperature?|Wie hoch ist die normale Körpertemperatur?|*
-Which gas makes fizzy drinks bubble?|Welches Gas sorgt für Sprudel?|Oxygen~Sauerstoff|Carbon dioxide~Kohlendioxid|Nitrogen~Stickstoff|Argon
-Which is the largest living bird?|Welcher ist der größte lebende Vogel?|Emu|Rhea~Nandu|Common ostrich~Afrikanischer Strauß|Albatross~Albatros
-Which blood group is the universal red cell donor?|Welche Blutgruppe ist Universalspender?|A|B|AB|O negative~0 negativ`],
-['spo',`How long is an Olympic swimming pool?|Wie lang ist ein olympisches Becken?|*
-Which Czech won the Dakar Rally in trucks?|Welcher Tscheche gewann die Rallye Dakar mit dem Lkw?|*
-How many pins are used in ten-pin bowling?|Wie viele Pins gibt es beim Bowling?|*
-What is FC Barcelona’s home stadium?|Wie heißt das Stadion des FC Barcelona?|*
-In which sport did Petra Kvitová become famous?|In welchem Sport wurde Petra Kvitová berühmt?|Athletics~Leichtathletik|Tennis|Biathlon|Snowboarding~Snowboard
-What is used instead of a ball in badminton?|Was ersetzt beim Badminton den Ball?|Puck|Shuttlecock~Federball|Disc~Scheibe|Sphere~Kugel
-What is the usual maximum break in snooker?|Was ist beim Snooker das übliche Maximum-Break?|*
-Which of these colours is on the Czech flag?|Welche Farbe ist auf der tschechischen Flagge?|Green~Grün|Red~Rot|Yellow~Gelb|Black~Schwarz
-When did Ester Ledecká win two golds at one Games?|Wann gewann Ester Ledecká zweimal Gold bei einer Winterolympiade?|*
-How many swimmers race in an Olympic pool final?|Wie viele Schwimmer stehen in einem olympischen Beckenfinale?|*`],
-['kul',`Who wrote “The Old Man and the Sea”?|Wer schrieb „Der alte Mann und das Meer“?|*
-What is the witch of the gingerbread house called in Czech?|Wie heißt die Lebkuchenhaus-Hexe auf Tschechisch?|*
-Who composed “The Bartered Bride”?|Wer komponierte „Die verkaufte Braut“?|*
-Which film series features Darth Vader?|Zu welcher Filmreihe gehört Darth Vader?|Star Trek|Star Wars|Dune|Matrix
-Who painted “Sunflowers”?|Wer malte die „Sonnenblumen“?|*
-How many strings does a bass guitar usually have?|Wie viele Saiten hat ein E-Bass meist?|*
-Who wrote the ballad collection “Kytice”?|Wer schrieb die Balladensammlung „Kytice“?|*
-Who played Forrest Gump?|Wer spielte Forrest Gump?|*
-Which instrument has 88 keys?|Welches Instrument hat 88 Tasten?|Accordion~Akkordeon|Piano~Klavier|Organ~Orgel|Harpsichord~Cembalo
-Who wrote the novel “Babička” (The Grandmother)?|Wer schrieb den Roman „Babička“ (Die Großmutter)?|*`],
-['tec',`How many degrees is a right angle?|Wie viel Grad hat ein rechter Winkel?|*
-What is the abbreviation for a flash-memory drive?|Wie lautet die Abkürzung für ein Flash-Laufwerk?|*
-How many grams are in a kilogram?|Wie viele Gramm hat ein Kilogramm?|*
-What does “PDF” stand for?|Wofür steht „PDF“?|*
-Which symbol is the “at” sign in e-mail?|Welches Zeichen ist das At-Zeichen?|*
-How many millimetres are in a metre?|Wie viele Millimeter hat ein Meter?|*
-How many days does April have?|Wie viele Tage hat der April?|*
-What does “USB” stand for?|Wofür steht „USB“?|*
-How many minutes are in 12 hours?|Wie viele Minuten haben 12 Stunden?|*
-Which company made the first iPhone in 2007?|Welche Firma brachte 2007 das erste iPhone?|*`]
-].forEach(([key, text]) => text.split('\n').forEach((line, i) => {
-  const [en, de, ...o] = line.split('|');
-  const [cz, orig] = EXTRA_SETS_DATA[key][20 + i];
-  QUESTIONS.filter(q => q.q === cz).forEach(q => {
-    const make = (l, t) => ({ q: t, options: o[0] === '*' ? q.options : q.options.map(x => { const s = o[orig.indexOf(x)]; return s.split('~')[l] || s; }) });
-    q.tr = { en: make(0, en), de: make(1, de) };
-  });
-}));
-const fix = (key, i, text, fact) => QUESTIONS.filter(q => q.q === EXTRA_SETS_DATA[key][i][0]).forEach(q => { if (text) q.q = text; if (fact) q.fact = fact; });
-fix('geo', 29, null, 'Káhira patří k největším městům Afriky.');
-fix('spo', 23, null, 'Camp Nou patří k nejznámějším stadionům Evropy.');
-fix('spo', 24, 'V jakém sportu se proslavila Petra Kvitová?');
-fix('spo', 26, 'Jaký je obvyklý maximální break ve snookeru?', 'Bez volné koule (free ball) je maximum 147 bodů.');
-fix('spo', 27, 'Která z těchto barev je na české vlajce?', 'Česká vlajka je bílá, červená a modrá.');
-fix('spo', 29, 'Kolik plavců startuje v olympijském bazénovém finále?', 'Olympijské finále v bazénu se plave v osmi drahách.');
-}
-
-      // ===== Statistika, 1. část (údaje ČSÚ za rok 2025 a výpočty); první možnost je správná =====
-{
-const C = 'Česko 2025: ', E = 'Czechia 2025: ', D = 'Tschechien 2025: ', F = 'Zdroj: ČSÚ, údaj za rok 2025.';
-const L = [
-[1,[C+'kolik mělo přibližně obyvatel?',E+'about how many inhabitants?',D+'wie viele Einwohner ungefähr?'],['10,9 mil.|10.9 m|10,9 Mio.','9,9 mil.|9.9 m|9,9 Mio.','11,9 mil.|11.9 m|11,9 Mio.','12,9 mil.|12.9 m|12,9 Mio.'],F],
-[2,[C+'jaký byl podíl žen v populaci?',E+'what share of people were women?',D+'wie hoch war der Frauenanteil?'],['50,8 %|50.8%','48,2 %|48.2%','53,5 %|53.5%','55,1 %|55.1%'],F],
-[2,[C+'jaká byla naděje dožití mužů při narození?',E+'male life expectancy at birth?',D+'Lebenserwartung der Männer?'],['77,5|77.5','72,5|72.5','80,5|80.5','83,2|83.2'],F],
-[2,[C+'jaká byla naděje dožití žen při narození?',E+'female life expectancy at birth?',D+'Lebenserwartung der Frauen?'],['83,2|83.2','77,5|77.5','86,2|86.2','80,1|80.1'],F],
-[2,[C+'jaký byl průměrný věk obyvatel?',E+'what was the mean age?',D+'wie hoch war das Durchschnittsalter?'],['43,3|43.3','37,3|37.3','40,3|40.3','48,3|48.3'],F],
-[2,[C+'průměrný věk matky při narození dítěte?',E+'mean age of mothers at childbirth?',D+'Durchschnittsalter der Mütter bei der Geburt?'],['30,6|30.6','26,6|26.6','28,1|28.1','33,6|33.6'],F],
-[3,[C+'průměrný věk matky při prvním dítěti?',E+'mean age of first-time mothers?',D+'Alter der Mütter beim ersten Kind?'],['29,2|29.2','25,2|25.2','27,0|27.0','32,2|32.2'],F],
-[3,[C+'kolik dětí připadalo v průměru na jednu ženu?',E+'what was the total fertility rate?',D+'wie viele Kinder pro Frau im Schnitt?'],['1,28|1.28','1,68|1.68','1,95|1.95','2,10|2.10'],F],
-[2,[C+'kolik lidí přibližně zemřelo?',E+'about how many people died?',D+'wie viele Menschen starben ungefähr?'],['113 000|113,000|113 000','83 000|83,000|83 000','143 000|143,000|143 000','173 000|173,000|173 000'],F],
-[2,[C+'kolik obyvatel bylo ve věku 65 a více let?',E+'how many people were 65 or older?',D+'wie viele waren 65 oder älter?'],['2,27 mil.|2.27 m|2,27 Mio.','1,27 mil.|1.27 m|1,27 Mio.','3,27 mil.|3.27 m|3,27 Mio.','4,27 mil.|4.27 m|4,27 Mio.'],F],
-[3,[C+'jaký byl průměrný věk mužů?',E+'what was the mean age of men?',D+'Durchschnittsalter der Männer?'],['41,8|41.8','38,8|38.8','44,7|44.7','46,8|46.8'],F],
-[3,[C+'jaký byl průměrný věk žen?',E+'what was the mean age of women?',D+'Durchschnittsalter der Frauen?'],['44,7|44.7','41,8|41.8','39,7|39.7','48,7|48.7'],F],
-[3,[C+'o kolik lidí za rok vzrostl počet obyvatel?',E+'by how much did the population grow?',D+'um wie viel wuchs die Bevölkerung?'],['6 300|6,300|6 300','63 000|63,000|63 000','126 000|126,000|126 000','630|630'],F],
-[2,['Jaký je medián čísel 1, 3, 5 a 11?','Median of 1, 3, 5 and 11?','Median von 1, 3, 5 und 11?'],['4','3','5'  ,'20'],'(3 + 5) / 2 = 4.'],
-[1,['Jaké je rozpětí čísel 4, 9, 15 a 2?','What is the range of 4, 9, 15 and 2?','Spannweite von 4, 9, 15 und 2?'],['13','11','15','30'],'15 − 2 = 13.'],
-[1,['Jaký je modus čísel 2, 2, 3, 5, 8?','What is the mode of 2, 2, 3, 5, 8?','Modus von 2, 2, 3, 5, 8?'],['2','3','4','8'],'Nejčastěji se opakuje 2.'],
-[2,['Šance na tři hlavy ze tří hodů mincí?','Chance of three heads in three tosses?','Chance auf dreimal Kopf bei drei Würfen?'],['1/8','1/3','1/6','1/4'],'(1/2)³ = 1/8.'],
-[1,['Šance na sudé číslo na kostce?','Chance of an even number on a die?','Chance auf eine gerade Zahl beim Würfeln?'],['1/2','1/3','1/6','2/3'],'Sudé jsou 2, 4 a 6.'],
-[2,['Šance vytáhnout eso z 52 karet?','Chance of drawing an ace from 52 cards?','Chance, aus 52 Karten ein Ass zu ziehen?'],['1/13','1/4','1/52','1/26'],'4 / 52 = 1/13.'],
-[1,['Kolik je 30 % z 250?','What is 30% of 250?','Wie viel sind 30 % von 250?'],['75','30','60','85'],'0,3 × 250 = 75.'],
-[2,['O kolik procent vzroste hodnota z 80 na 100?','Percent increase from 80 to 100?','Anstieg von 80 auf 100 in Prozent?'],['25 %','20 %','80 %','15 %'],'20 / 80 = 25 %.'],
-[3,['Cena 100 klesne o 20 % a pak o 20 % stoupne. Výsledek?','100 falls 20%, then rises 20%. Result?','100 sinkt um 20 %, steigt dann um 20 %. Ergebnis?'],['96','100','104','80'],'80 × 1,2 = 96.'],
-[3,['Pět lidí si podá ruce, každý s každým jednou. Kolik stisků?','Five people all shake hands once. How many?','Fünf Personen geben sich je einmal die Hand. Wie oft?'],['10','5','20','25'],'5 × 4 / 2 = 10.'],
-[2,['Kolika způsoby lze seřadit 3 knihy?','In how many orders can 3 books be arranged?','Wie viele Reihenfolgen gibt es für 3 Bücher?'],['6','3','9','12'],'3 × 2 × 1 = 6.'],
-[2,['Kolik kombinací mohou dát dvě kostky?','How many outcomes do two dice have?','Wie viele Ergebnisse haben zwei Würfel?'],['36','12','18','64'],'6 × 6 = 36.']
-];
-L.forEach(([diff, q, opts, fact], n) => {
-  const k = (n * 3 + 1) % 4;
-  const o = opts.map(s => s.split('|'));
-  const rot = [0,1,2,3].map(i => o[(i + 4 - k) % 4]);
-  const pick = l => rot.map(x => x[l] || x[0]);
-  QUESTIONS.push({ set: 11, topic: 'statistika', diff, visual: SVG.chart, q: q[0], options: pick(0), a: k, fact,
-    tr: { en: { q: q[1], options: pick(1) }, de: { q: q[2], options: pick(2) } } });
-});
-renderSetButtons();
-}
-
-      // ===== Trutnov, 2. část; první možnost je správná =====
-{
-const L = [
-[1, ["Ve kterém roce je první písemná zmínka o Trutnovu?", "In which year is Trutnov first mentioned in writing?", "Wann wurde Trutnov erstmals urkundlich erwähnt?"], ["1260", "1348", "1139", "1415"], ["1260", "1348", "1139", "1415"], ["1260", "1348", "1139", "1415"], "Město slavilo 750. výročí v roce 2010."],
-[1, ["Jak se jmenoval rytíř, který podle pověsti porazil draka?", "What was the knight who beat the dragon, by legend?", "Wie hieß der Ritter, der der Sage nach den Drachen besiegte?"], ["Trut", "Bruncvík", "Horymír", "Dalimil"], ["Trut", "Bruncvík", "Horymír", "Dalimil"], ["Trut", "Bruncvík", "Horymír", "Dalimil"], "Podle rytíře Truta pověst vysvětluje počátky města."],
-[1, ["Jak se jmenuje trutnovský pivovar?", "What is the Trutnov brewery called?", "Wie heißt die Brauerei in Trutnov?"], ["Krakonoš", "Svijany", "Primátor", "Rohozec"], ["Krakonoš", "Svijany", "Primátor", "Rohozec"], ["Krakonoš", "Svijany", "Primátor", "Rohozec"], "Pivovar Krakonoš sídlí v centru města."],
-[2, ["Od kterého roku se traduje trutnovský pivovar?", "Since which year has the brewery existed?", "Seit welchem Jahr gibt es die Brauerei?"], ["1582", "1842", "1295", "1919"], ["1582", "1842", "1295", "1919"], ["1582", "1842", "1295", "1919"], "Patří k nejstarším v zemi."],
-[1, ["Který pozdější prezident pracoval v trutnovském pivovaru?", "Which future president worked in the brewery?", "Welcher spätere Präsident arbeitete in der Brauerei?"], ["Václav Havel", "Václav Klaus", "Miloš Zeman", "Petr Pavel"], ["Václav Havel", "Václav Klaus", "Miloš Zeman", "Petr Pavel"], ["Václav Havel", "Václav Klaus", "Miloš Zeman", "Petr Pavel"], "Nastoupil tam jako pomocný dělník."],
-[2, ["Ve kterém roce Havel z pivovaru odešel?", "In which year did Havel leave the brewery?", "Wann verließ Havel die Brauerei?"], ["1974", "1968", "1981", "1989"], ["1974", "1968", "1981", "1989"], ["1974", "1968", "1981", "1989"], "Strávil tam přibližně osm až devět měsíců."],
-[2, ["Kterou Havlovu hru pivovar inspiroval?", "Which Havel play was inspired by the brewery?", "Welches Stück Havels wurde von der Brauerei inspiriert?"], ["Audience", "Vernisáž", "Zahradní slavnost", "Largo desolato"], ["Audience", "Vernisáž", "Zahradní slavnost", "Largo desolato"], ["Audience", "Vernisáž", "Zahradní slavnost", "Largo desolato"], "Děj hry se odehrává v pivovaru."],
-[3, ["Jak se jmenuje Havlovo alter ego v Audienci?", "What is Havel’s alter ego in Audience called?", "Wie heißt Havels Alter Ego in „Audienz“?"], ["Ferdinand Vaněk", "Hugo Pludek", "Josef Gross", "Leopold Kopřiva"], ["Ferdinand Vaněk", "Hugo Pludek", "Josef Gross", "Leopold Kopřiva"], ["Ferdinand Vaněk", "Hugo Pludek", "Josef Gross", "Leopold Kopřiva"], "Nápis s tímto jménem zdobí fasádu pivovaru."],
-[2, ["Na fasádě které budovy je Havlova plastika?", "On which building is the Havel sculpture?", "An welchem Gebäude ist die Havel-Plastik?"], ["Kino Vesmír", "Stará radnice", "Muzeum", "Nádraží"], ["Vesmír cinema", "Old town hall", "Museum", "Railway station"], ["Kino Vesmír", "Altes Rathaus", "Museum", "Bahnhof"], "Postava jako by vykračovala ze zdi."],
-[3, ["Kdo je autorem Havlovy plastiky v Trutnově?", "Who made the Havel sculpture in Trutnov?", "Wer schuf die Havel-Plastik in Trutnov?"], ["Michal Gabriel", "David Černý", "Olbram Zoubek", "Jaroslav Róna"], ["Michal Gabriel", "David Černý", "Olbram Zoubek", "Jaroslav Róna"], ["Michal Gabriel", "David Černý", "Olbram Zoubek", "Jaroslav Róna"], "Je z ocelových lamel."],
-[2, ["Jak se jmenovala Havlova chalupa nedaleko Trutnova?", "What was Havel’s cottage near Trutnov called?", "Wie hieß Havels Landhaus bei Trutnov?"], ["Hrádeček", "Lány", "Vikárka", "Vysoká"], ["Hrádeček", "Lány", "Vikárka", "Vysoká"], ["Hrádeček", "Lány", "Vikárka", "Vysoká"], "Václav Havel tam v roce 2011 zemřel."],
-[2, ["Ve kterém roce začalo sloužit centrum UFFO?", "In which year did the UFFO centre open?", "Wann wurde das Zentrum UFFO eröffnet?"], ["2010", "1995", "2002", "2018"], ["2010", "1995", "2002", "2018"], ["2010", "1995", "2002", "2018"], "Začalo fungovat koncem roku 2010."],
-[2, ["Ve kterém kraji leží Trutnov?", "In which region is Trutnov?", "In welcher Region liegt Trutnov?"], ["Královéhradecký", "Liberecký", "Pardubický", "Středočeský"], ["Královéhradecký", "Liberecký", "Pardubický", "Středočeský"], ["Královéhradecký", "Liberecký", "Pardubický", "Středočeský"], "Je to město pod Krkonošemi."],
-[3, ["Jak dlouhá je řeka Úpa přibližně?", "About how long is the Úpa River?", "Wie lang ist die Úpa ungefähr?"], ["79 km", "39 km", "129 km", "179 km"], ["79 km", "39 km", "129 km", "179 km"], ["79 km", "39 km", "129 km", "179 km"], "KRNAP uvádí 78,7 km."],
-[3, ["Od kterého roku se konají Trutnovské slalomy?", "Since which year have the Trutnov slalom races been held?", "Seit wann gibt es die Trutnover Slalomrennen?"], ["1965", "1948", "1979", "1993"], ["1965", "1948", "1979", "1993"], ["1965", "1948", "1979", "1993"], "Jezdí se na řece Úpě."],
-[2, ["Jak se jmenuje trutnovský jazzový festival?", "What is Trutnov’s jazz festival called?", "Wie heißt das Jazzfestival in Trutnov?"], ["Jazzinec", "Jazz Goes to Town", "Bohemia Jazz Fest", "JazzFestBrno"], ["Jazzinec", "Jazz Goes to Town", "Bohemia Jazz Fest", "JazzFestBrno"], ["Jazzinec", "Jazz Goes to Town", "Bohemia Jazz Fest", "JazzFestBrno"], "Jazzinec patří ke kulturnímu životu města."],
-[2, ["Jak se jmenuje ulička spojená s pověstí o založení?", "Which lane recalls the founding legend?", "Welche Gasse erinnert an die Gründungssage?"], ["Dračí ulička", "Zlatá ulička", "Havířská ulička", "Katovská ulička"], ["Dračí ulička", "Zlatá ulička", "Havířská ulička", "Katovská ulička"], ["Dračí ulička", "Zlatá ulička", "Havířská ulička", "Katovská ulička"], "Připomíná počátky města."],
-[2, ["Kam byl přemístěn kamenný drak ze staré kašny?", "Where was the stone dragon from the old well moved?", "Wohin kam der steinerne Drache vom alten Brunnen?"], ["Do městského parku", "Na Šibeník", "Před nádraží", "Do muzea v Praze"], ["To the town park", "To Šibeník hill", "To the station", "To a Prague museum"], ["In den Stadtpark", "Auf den Šibeník", "Vor den Bahnhof", "In ein Prager Museum"], "Stojí na sloupu v bazénu."],
-[3, ["Od kterého roku stála na náměstí Dračí studně?", "Since which year did the Dragon Well stand on the square?", "Seit wann stand der Drachenbrunnen am Platz?"], ["1792", "1648", "1850", "1892"], ["1792", "1648", "1850", "1892"], ["1792", "1648", "1850", "1892"], "O sto let později ji nahradila Krakonošova kašna."],
-[2, ["Který básník-rodák má pomník v městském parku?", "Which local poet has a monument in the park?", "Welcher Dichter aus Trutnov hat ein Denkmal im Park?"], ["Uffo Horn", "K. H. Mácha", "R. M. Rilke", "Jan Neruda"], ["Uffo Horn", "K. H. Mácha", "R. M. Rilke", "Jan Neruda"], ["Uffo Horn", "K. H. Mácha", "R. M. Rilke", "Jan Neruda"], "Podle něj se jmenuje i centrum UFFO."],
-[3, ["Jak se jmenuje pomník padlým v městském parku?", "What is the war memorial in the park called?", "Wie heißt das Gefallenendenkmal im Park?"], ["Tanec smrti", "Brána času", "Oběť", "Ticho"], ["Tanec smrti", "Brána času", "Oběť", "Ticho"], ["Tanec smrti", "Brána času", "Oběť", "Ticho"], "Vystihuje hrůzu války."],
-[3, ["Z kterého roku je sousoší Svržení sv. Jana Nepomuckého?", "What year is the statue of St John of Nepomuk being thrown down?", "Aus welchem Jahr ist die Gruppe zum Sturz Johannes Nepomuks?"], ["1728", "1620", "1848", "1901"], ["1728", "1620", "1848", "1901"], ["1728", "1620", "1848", "1901"], "Vytvořili je bratři Pacákové."],
-[3, ["Kdo vytvořil sousoší Svržení sv. Jana Nepomuckého?", "Who made the St John of Nepomuk group?", "Wer schuf die Nepomuk-Gruppe?"], ["Bratři Pacákové", "Matyáš Braun", "F. M. Brokof", "J. V. Myslbek"], ["Bratři Pacákové", "Matyáš Braun", "F. M. Brokof", "J. V. Myslbek"], ["Bratři Pacákové", "Matyáš Braun", "F. M. Brokof", "J. V. Myslbek"], "Pocházeli ze Žirče u Dvora Králové."],
-[2, ["Co na náměstí připomíná morové epidemie?", "What on the square recalls the plague?", "Was auf dem Platz erinnert an die Pest?"], ["Morový sloup", "Orloj", "Pranýř", "Obelisk"], ["Plague column", "Astronomical clock", "Pillory", "Obelisk"], ["Pestsäule", "Astronomische Uhr", "Pranger", "Obelisk"], "Sloup Nejsvětější Trojice."],
-[2, ["Komu je zasvěcen hlavní barokní kostel v Trutnově?", "To whom is Trutnov’s main baroque church dedicated?", "Wem ist die barocke Hauptkirche Trutnovs geweiht?"], ["Narození Panny Marie", "Svatému Vítu", "Svaté Barboře", "Svatému Mikuláši"], ["Nativity of the Virgin Mary", "St Vitus", "St Barbara", "St Nicholas"], ["Mariä Geburt", "St. Veit", "St. Barbara", "St. Nikolaus"], "Pozdně barokní kostel."]
-];
-L.forEach(([diff, q, cs, en, de, fact], n) => {
-  const k = (n * 3 + 2) % 4;
-  const rot = a => [0,1,2,3].map(i => a[(i + 4 - k) % 4]);
-  QUESTIONS.push({ set: 12, topic: 'trutnov', diff, visual: SVG.castle, q: q[0], options: rot(cs), a: k, fact,
-    tr: { en: { q: q[1], options: rot(en) }, de: { q: q[2], options: rot(de) } } });
-});
-renderSetButtons();
-}
-// ===== Trutnov, 3. část =====
-{
-const L = [
-[1, ["Jak se jmenuje hlavní náměstí v Trutnově?", "What is Trutnov’s main square called?", "Wie heißt der Hauptplatz von Trutnov?"], ["Krakonošovo", "Masarykovo", "Husovo", "Žižkovo"], ["Krakonošovo", "Masarykovo", "Husovo", "Žižkovo"], ["Krakonošovo", "Masarykovo", "Husovo", "Žižkovo"], "Uprostřed stojí Krakonošova kašna."],
-[1, ["Od kterého roku se koná festival Trutnov Open Air?", "Since when has the Trutnov Open Air festival been held?", "Seit wann gibt es das Trutnov Open Air?"], ["1990", "1980", "2000", "2008"], ["1990", "1980", "2000", "2008"], ["1990", "1980", "2000", "2008"], "Dnes nese název TrutnOFF."],
-[2, ["Od kterého roku se v Trutnově koná Obscene Extreme?", "Since when has Obscene Extreme been held in Trutnov?", "Seit wann findet Obscene Extreme in Trutnov statt?"], ["1999", "1989", "2005", "2012"], ["1999", "1989", "2005", "2012"], ["1999", "1989", "2005", "2012"], "Přehlídka nejtvrdší hudby."],
-[2, ["Ve kterém měsíci se obvykle koná Obscene Extreme?", "In which month is Obscene Extreme usually held?", "In welchem Monat findet Obscene Extreme meist statt?"], ["červenec", "květen", "září", "únor"], ["July", "May", "September", "February"], ["Juli", "Mai", "September", "Februar"], "Městská vyhláška s ním počítá v červenci."],
-[3, ["Ve které části města je rekreační areál Dolce?", "In which district is the Dolce recreation area?", "In welchem Stadtteil liegt das Erholungsgebiet Dolce?"], ["Oblanov", "Poříčí", "Volanov", "Bojiště"], ["Oblanov", "Poříčí", "Volanov", "Bojiště"], ["Oblanov", "Poříčí", "Volanov", "Bojiště"], "Dolce leží v části Oblanov."],
-[1, ["Jak se jmenují trutnovské městské slavnosti s drakem?", "What are the dragon festivities called?", "Wie heißt das Drachenfest?"], ["Dračí slavnosti", "Krakonošovy trhy", "Svatováclavské hody", "Masopust"], ["Dragon Festival", "Krakonoš Fair", "St Wenceslas Feast", "Carnival"], ["Drachenfest", "Rübezahlmarkt", "Wenzelsfest", "Fasching"], "Zaměřují se i na rodiny s dětmi."],
-[2, ["Od kterého roku se konají Dračí slavnosti?", "Since when have the Dragon Festivities been held?", "Seit wann gibt es das Drachenfest?"], ["2006", "1996", "2014", "1990"], ["2006", "1996", "2014", "1990"], ["2006", "1996", "2014", "1990"], "Konají se na začátku května."],
-[1, ["Ve kterém měsíci se konají Dračí slavnosti?", "In which month are the Dragon Festivities?", "In welchem Monat ist das Drachenfest?"], ["květen", "leden", "říjen", "březen"], ["May", "January", "October", "March"], ["Mai", "Januar", "Oktober", "März"], "Začátkem května."],
-[2, ["Na věž které budovy se při slavnostech vyzdvihne drak?", "Onto which tower is the dragon raised?", "Auf welchen Turm wird der Drache gehoben?"], ["Stará radnice", "Kino Vesmír", "Muzeum", "Pivovar"], ["Old Town Hall", "Vesmír cinema", "Museum", "Brewery"], ["Altes Rathaus", "Kino Vesmír", "Museum", "Brauerei"], "Zůstává tam zhruba do podzimu."],
-[3, ["Jak dlouhý je drak vyzdvihovaný na věž?", "How long is the dragon raised onto the tower?", "Wie lang ist der Drache am Turm?"], ["6 m", "2 m", "12 m", "20 m"], ["6 m", "2 m", "12 m", "20 m"], ["6 m", "2 m", "12 m", "20 m"], "Jde o šestimetrového draka."],
-[3, ["Jak se přezdívá slavnostem podle zvolání davu?", "What cry names the dragon festivities?", "Welcher Ruf gibt dem Drachenfest seinen Beinamen?"], ["Už ho nesou", "Drak se budí", "Trut vítězí", "Hurá na draka"], ["Už ho nesou", "Drak se budí", "Trut vítězí", "Hurá na draka"], ["Už ho nesou", "Drak se budí", "Trut vítězí", "Hurá na draka"], "Česky: „Už ho nesou!“"],
-[2, ["Jak se jmenuje expozice věnovaná pověsti o drakovi?", "What is the exhibition about the dragon legend called?", "Wie heißt die Ausstellung zur Drachensage?"], ["Galerie draka", "Dům Krakonoše", "Rytířský sál", "Sluj saně"], ["Dragon Gallery", "Krakonoš House", "Knights’ Hall", "Dragon’s Den"], ["Drachengalerie", "Rübezahlhaus", "Rittersaal", "Drachenhöhle"], "Nabízí i mechanické divadlo."],
-[3, ["Se kterým polským městem vznikla Galerie draka?", "With which Polish town was the Dragon Gallery created?", "Mit welcher polnischen Stadt entstand die Drachengalerie?"], ["Lubawka", "Kudowa-Zdrój", "Karpacz", "Nowa Ruda"], ["Lubawka", "Kudowa-Zdrój", "Karpacz", "Nowa Ruda"], ["Lubawka", "Kudowa-Zdrój", "Karpacz", "Nowa Ruda"], "Šlo o česko-polský projekt."],
-[2, ["V budově které školy sídlí Galerie draka?", "Which school building houses the Dragon Gallery?", "In welchem Schulgebäude ist die Drachengalerie?"], ["ZUŠ", "Gymnázium", "Lesnická akademie", "Obchodní akademie"], ["Art school", "Grammar school", "Forestry academy", "Business academy"], ["Kunstschule", "Gymnasium", "Forstakademie", "Handelsakademie"], "Ve Školní ulici."],
-[2, ["Jak se jmenuje síť cyklistických stezek u Trutnova?", "What is the Trutnov trail network called?", "Wie heißt das Radwegenetz bei Trutnov?"], ["Trutnov Trails", "Singltrek pod Smrkem", "Dragon Bike", "Rychlebské stezky"], ["Trutnov Trails", "Singltrek pod Smrkem", "Dragon Bike", "Rychlebské stezky"], ["Trutnov Trails", "Singltrek pod Smrkem", "Dragon Bike", "Rychlebské stezky"], "Jde o jednosměrné stezky."],
-[3, ["Kolik kilometrů stezek nabízejí Trutnov Trails?", "How long are the Trutnov Trails?", "Wie lang sind die Trutnov Trails?"], ["přes 40 km", "asi 5 km", "asi 15 km", "přes 200 km"], ["over 40 km", "about 5 km", "about 15 km", "over 200 km"], ["über 40 km", "etwa 5 km", "etwa 15 km", "über 200 km"], "Mají různé obtížnosti."],
-[3, ["Na kterém náměstí sídlí Galerie města Trutnova?", "On which square is the Trutnov City Gallery?", "An welchem Platz liegt die Städtische Galerie?"], ["Slovanské", "Krakonošovo", "Masarykovo", "Havlíčkovo"], ["Slovanské", "Krakonošovo", "Masarykovo", "Havlíčkovo"], ["Slovanské", "Krakonošovo", "Masarykovo", "Havlíčkovo"], "Slovanské náměstí."],
-[2, ["Kdo velel rakouským vojskům u Trutnova v roce 1866?", "Who commanded the Austrians at Trutnov in 1866?", "Wer befehligte 1866 die Österreicher bei Trautenau?"], ["Gablenz", "Benedek", "Radecký", "Moltke"], ["Gablenz", "Benedek", "Radetzky", "Moltke"], ["Gablenz", "Benedek", "Radetzky", "Moltke"], "Má pomník na Šibeníku."],
-[2, ["Kdo zvítězil v bitvě u Trutnova v roce 1866?", "Who won the Battle of Trutnov in 1866?", "Wer siegte 1866 bei Trautenau?"], ["Rakušané", "Prusové", "Francouzi", "Rusové"], ["Austrians", "Prussians", "French", "Russians"], ["Österreicher", "Preußen", "Franzosen", "Russen"], "Ojedinělý rakouský úspěch v té válce."],
-[3, ["Kterého dne roku 1866 se bojovalo u Trutnova?", "On what date was the 1866 battle?", "An welchem Tag war 1866 das Gefecht?"], ["27. června", "3. července", "28. října", "1. září"], ["27 June", "3 July", "28 October", "1 September"], ["27. Juni", "3. Juli", "28. Oktober", "1. September"], "O šest dní později následoval Hradec Králové."],
-[1, ["V podhůří kterých hor Trutnov leží?", "At the foot of which mountains is Trutnov?", "Am Fuße welches Gebirges liegt Trutnov?"], ["Krkonoše", "Šumava", "Jeseníky", "Beskydy"], ["Giant Mountains", "Bohemian Forest", "Jeseníky", "Beskids"], ["Riesengebirge", "Böhmerwald", "Altvatergebirge", "Beskiden"], "Říká se mu brána Krkonoš."],
-[1, ["Co lemuje domy na Krakonošově náměstí?", "What runs along the houses on the main square?", "Was säumt die Häuser am Marktplatz?"], ["Podloubí", "Vodní příkop", "Alej palem", "Tramvajová trať"], ["Arcades", "A moat", "Palm trees", "Tram tracks"], ["Laubengänge", "Wassergraben", "Palmenallee", "Straßenbahngleise"], "Typické loubí po stranách náměstí."],
-[2, ["Který nadpřirozený vládce hor je spojen s Krkonošemi?", "Which mountain spirit belongs to the Giant Mountains?", "Welcher Berggeist gehört zum Riesengebirge?"], ["Krakonoš", "Praděd", "Rampušák", "Radegast"], ["Rübezahl", "Praděd", "Rampušák", "Radegast"], ["Rübezahl", "Altvater", "Rampušák", "Radegast"], "Německy Rübezahl."],
-[2, ["Které zvíře Trutnov slaví jako svůj symbol?", "Which emblem creature does Trutnov celebrate as its own?", "Welches Tier feiert Trutnov als sein Wahrzeichen?"], ["Draka", "Gryfa", "Jednorožce", "Fénixe"], ["Dragon", "Griffin", "Unicorn", "Phoenix"], ["Drache", "Greif", "Einhorn", "Phönix"], "Drak je i v městském znaku."],
-[2, ["Na čem se v Trutnově objevoval drak už v minulosti?", "Where did the dragon appear in Trutnov’s past?", "Wo erschien der Drache in Trutnovs Vergangenheit?"], ["Na městských pečetích", "Na bankovkách", "Na poštovních vozech", "Na vojenských přilbách"], ["On town seals", "On banknotes", "On mail coaches", "On army helmets"], ["Auf Stadtsiegeln", "Auf Banknoten", "Auf Postkutschen", "Auf Militärhelmen"], "Později se stal součástí znaku."]
-];
-L.forEach(([diff, q, cs, en, de, fact], n) => {
-  const k = (n * 3 + 2) % 4;
-  const rot = a => [0,1,2,3].map(i => a[(i + 4 - k) % 4]);
-  QUESTIONS.push({ set: 12, topic: 'trutnov', diff, visual: SVG.castle, q: q[0], options: rot(cs), a: k, fact,
-    tr: { en: { q: q[1], options: rot(en) }, de: { q: q[2], options: rot(de) } } });
-});
-renderSetButtons();
-}
-// ===== Statistika, 2. část =====
-{
-const L = [
-[1, ["Jaký je průměr čísel 10, 20, 30 a 60?", "Mean of 10, 20, 30 and 60?", "Mittelwert von 10, 20, 30 und 60?"], ["30", "25", "40", "20"], ["30", "25", "40", "20"], ["30", "25", "40", "20"], "120 / 4 = 30."],
-[2, ["Jaký je medián čísel 7, 1, 9, 4, 6?", "Median of 7, 1, 9, 4, 6?", "Median von 7, 1, 9, 4, 6?"], ["6", "4", "7", "9"], ["6", "4", "7", "9"], ["6", "4", "7", "9"], "Seřazeno: 1, 4, 6, 7, 9."],
-[2, ["Jaké je rozpětí teplot −3, 0, 5 a 8 °C?", "Range of −3, 0, 5 and 8 °C?", "Spannweite von −3, 0, 5 und 8 °C?"], ["11", "5", "8", "10"], ["11", "5", "8", "10"], ["11", "5", "8", "10"], "8 − (−3) = 11."],
-[2, ["Průměr pěti čísel je 8. Jaký je jejich součet?", "Five numbers average 8. Their sum?", "Fünf Zahlen haben den Mittelwert 8. Summe?"], ["40", "13", "35", "45"], ["40", "13", "35", "45"], ["40", "13", "35", "45"], "5 × 8 = 40."],
-[1, ["Šance vytáhnout srdce z 52 karet?", "Chance of drawing a heart from 52 cards?", "Chance, ein Herz aus 52 Karten zu ziehen?"], ["1/4", "1/13", "1/2", "1/52"], ["1/4", "1/13", "1/2", "1/52"], ["1/4", "1/13", "1/2", "1/52"], "13 / 52 = 1/4."],
-[1, ["Šance vytáhnout červenou kartu z 52?", "Chance of a red card from 52?", "Chance auf eine rote Karte aus 52?"], ["1/2", "1/4", "1/3", "1/13"], ["1/2", "1/4", "1/3", "1/13"], ["1/2", "1/4", "1/3", "1/13"], "26 / 52 = 1/2."],
-[1, ["Šance hodit kostkou víc než 4?", "Chance of rolling more than 4?", "Chance, mehr als 4 zu würfeln?"], ["1/3", "1/2", "1/6", "2/3"], ["1/3", "1/2", "1/6", "2/3"], ["1/3", "1/2", "1/6", "2/3"], "Vyhovují 5 a 6."],
-[1, ["Šance, že na kostce nepadne šestka?", "Chance of not rolling a six?", "Chance, keine Sechs zu würfeln?"], ["5/6", "1/6", "2/3", "1/2"], ["5/6", "1/6", "2/3", "1/2"], ["5/6", "1/6", "2/3", "1/2"], "1 − 1/6 = 5/6."],
-[2, ["Šance na aspoň jednu hlavu ze dvou hodů?", "Chance of at least one head in two tosses?", "Chance auf mindestens einmal Kopf bei zwei Würfen?"], ["3/4", "1/2", "1/4", "2/3"], ["3/4", "1/2", "1/4", "2/3"], ["3/4", "1/2", "1/4", "2/3"], "1 − 1/4 = 3/4."],
-[2, ["Šance na dvě šestky se dvěma kostkami?", "Chance of double six with two dice?", "Chance auf zwei Sechsen mit zwei Würfeln?"], ["1/36", "1/6", "1/12", "1/18"], ["1/36", "1/6", "1/12", "1/18"], ["1/36", "1/6", "1/12", "1/18"], "1/6 × 1/6."],
-[3, ["Šance na stejná čísla na dvou kostkách?", "Chance that two dice match?", "Chance auf einen Pasch?"], ["1/6", "1/36", "1/12", "1/3"], ["1/6", "1/36", "1/12", "1/3"], ["1/6", "1/36", "1/12", "1/3"], "6 z 36 možností."],
-[1, ["V pytlíku jsou 3 červené a 7 modrých kuliček. Šance na červenou?", "A bag has 3 red and 7 blue marbles. Chance of red?", "3 rote und 7 blaue Kugeln. Chance auf Rot?"], ["30 %", "3 %", "43 %", "70 %"], ["30 %", "3 %", "43 %", "70 %"], ["30 %", "3 %", "43 %", "70 %"], "3 z 10."],
-[3, ["2 červené a 2 modré. Šance vytáhnout dvě červené bez vracení?", "2 red, 2 blue. Chance of two reds without replacement?", "2 rote, 2 blaue. Chance auf zweimal Rot ohne Zurücklegen?"], ["1/6", "1/4", "1/2", "1/3"], ["1/6", "1/4", "1/2", "1/3"], ["1/6", "1/4", "1/2", "1/3"], "2/4 × 1/3 = 1/6."],
-[2, ["Kolika způsoby lze seřadit 4 osoby?", "In how many orders can 4 people line up?", "Wie viele Reihenfolgen gibt es für 4 Personen?"], ["24", "12", "16", "4"], ["24", "12", "16", "4"], ["24", "12", "16", "4"], "4 × 3 × 2 × 1."],
-[3, ["Kolik dvojic lze vybrat ze 4 lidí?", "How many pairs can be chosen from 4 people?", "Wie viele Paare lassen sich aus 4 Personen wählen?"], ["6", "4", "8", "12"], ["6", "4", "8", "12"], ["6", "4", "8", "12"], "4 × 3 / 2."],
-[2, ["Kolik je 10 % z 10 %?", "What is 10% of 10%?", "Wie viel sind 10 % von 10 %?"], ["1 %", "20 %", "100 %", "0,1 %"], ["1 %", "20 %", "100 %", "0,1 %"], ["1 %", "20 %", "100 %", "0,1 %"], "0,1 × 0,1 = 0,01."],
-[2, ["O kolik procent klesne hodnota ze 150 na 120?", "Percent drop from 150 to 120?", "Rückgang von 150 auf 120 in Prozent?"], ["20 %", "30 %", "25 %", "15 %"], ["20 %", "30 %", "25 %", "15 %"], ["20 %", "30 %", "25 %", "15 %"], "30 / 150 = 20 %."],
-[1, ["Cena 200 zdraží o 15 %. Nová cena?", "200 rises by 15%. New price?", "200 steigt um 15 %. Neuer Preis?"], ["230", "215", "260", "225"], ["230", "215", "260", "225"], ["230", "215", "260", "225"], "200 × 1,15."],
-[1, ["Kolik procent jsou tři pětiny?", "What percentage is three fifths?", "Wie viel Prozent sind drei Fünftel?"], ["60 %", "35 %", "53 %", "75 %"], ["60 %", "35 %", "53 %", "75 %"], ["60 %", "35 %", "53 %", "75 %"], "3 / 5 = 0,6."],
-[3, ["Podíl stoupl z 10 % na 12 %. O kolik procentních bodů?", "A share rose from 10% to 12%. By how many points?", "Anteil von 10 % auf 12 %. Um wie viele Prozentpunkte?"], ["2", "20", "12", "1,2"], ["2", "20", "12", "1,2"], ["2", "20", "12", "1,2"], "Relativně je to o 20 % víc."],
-[3, ["Jaký je rozptyl čísel 5, 5, 5?", "Variance of 5, 5, 5?", "Varianz von 5, 5, 5?"], ["0", "5", "15", "1"], ["0", "5", "15", "1"], ["0", "5", "15", "1"], "Hodnoty se od průměru neliší."],
-[3, ["Směrodatná odchylka (populační) čísel 2 a 4?", "Population standard deviation of 2 and 4?", "Standardabweichung (Grundgesamtheit) von 2 und 4?"], ["1", "2", "3", "0"], ["1", "2", "3", "0"], ["1", "2", "3", "0"], "Obě jsou o 1 od průměru 3."],
-[2, ["Kterému ukazateli se rovná druhý kvartil?", "The second quartile equals which measure?", "Welchem Maß entspricht das zweite Quartil?"], ["Medián", "Průměr", "Modus", "Rozpětí"], ["Median", "Mean", "Mode", "Range"], ["Median", "Mittelwert", "Modus", "Spannweite"], "Dělí data na dvě poloviny."],
-[2, ["Jaký tvar má graf normálního rozdělení?", "What shape is the normal distribution?", "Welche Form hat die Normalverteilung?"], ["Zvon", "Přímka", "Schody", "Kruh"], ["Bell", "Line", "Steps", "Circle"], ["Glocke", "Gerade", "Stufen", "Kreis"], "Říká se mu Gaussova křivka."],
-[2, ["Který graf je vhodný pro podíly z celku?", "Which chart suits shares of a whole?", "Welches Diagramm zeigt Anteile eines Ganzen?"], ["Koláčový", "Bodový", "Spojnicový", "Histogram"], ["Pie chart", "Scatter plot", "Line chart", "Histogram"], ["Kreisdiagramm", "Streudiagramm", "Liniendiagramm", "Histogramm"], "Dílky dohromady dávají 100 %."]
-];
-L.forEach(([diff, q, cs, en, de, fact], n) => {
-  const k = (n * 3 + 2) % 4;
-  const rot = a => [0,1,2,3].map(i => a[(i + 4 - k) % 4]);
-  QUESTIONS.push({ set: 11, topic: 'statistika', diff, visual: SVG.chart, q: q[0], options: rot(cs), a: k, fact,
-    tr: { en: { q: q[1], options: rot(en) }, de: { q: q[2], options: rot(de) } } });
-});
-renderSetButtons();
-}
-
-      // ===== Stadion, 1. část =====
-{
-const L = [
-[1, ["Kolik hráčů má baseballový tým v poli při obraně?", "How many fielders does a baseball team have?", "Wie viele Feldspieler hat ein Baseballteam in der Defensive?"], ["9", "7", "11", "6"], ["9", "7", "11", "6"], ["9", "7", "11", "6"], "Včetně nadhazovače a chytače."],
-[1, ["Kolik hráčů má tým v plážovém volejbalu?", "How many players in a beach volleyball team?", "Wie viele Spieler hat ein Beachvolleyballteam?"], ["2", "3", "4", "6"], ["2", "3", "4", "6"], ["2", "3", "4", "6"], "Hraje se ve dvojicích."],
-[2, ["Kolik hráčů má standardně curlingový tým?", "How many players in a curling team?", "Wie viele Spieler hat ein Curlingteam?"], ["4", "3", "5", "6"], ["4", "3", "5", "6"], ["4", "3", "5", "6"], "Výjimkou je hra smíšených dvojic."],
-[1, ["Kolik hráčů jednoho týmu je na hřišti ve futsalu?", "How many futsal players per team are on court?", "Wie viele Futsalspieler pro Team sind auf dem Feld?"], ["5", "6", "7", "4"], ["5", "6", "7", "4"], ["5", "6", "7", "4"], "Včetně brankáře."],
-[2, ["Které dvě disciplíny spojuje biatlon?", "Which two disciplines make up biathlon?", "Aus welchen Disziplinen besteht Biathlon?"], ["Běh na lyžích a střelbu", "Skoky a běh na lyžích", "Plavání a běh", "Cyklistiku a běh"], ["Cross-country skiing and shooting", "Ski jumping and skiing", "Swimming and running", "Cycling and running"], ["Skilanglauf und Schießen", "Skispringen und Langlauf", "Schwimmen und Laufen", "Radfahren und Laufen"], "Kombinace vytrvalosti a přesnosti."],
-[1, ["Jaké je pořadí disciplín v triatlonu?", "What is the order in a triathlon?", "In welcher Reihenfolge läuft ein Triathlon?"], ["Plavání, kolo, běh", "Běh, kolo, plavání", "Kolo, plavání, běh", "Plavání, běh, kolo"], ["Swim, bike, run", "Run, bike, swim", "Bike, swim, run", "Swim, run, bike"], ["Schwimmen, Rad, Lauf", "Lauf, Rad, Schwimmen", "Rad, Schwimmen, Lauf", "Schwimmen, Lauf, Rad"], "Začíná se ve vodě."],
-[2, ["Kolik disciplín má desetiboj?", "How many events are in a decathlon?", "Wie viele Disziplinen hat der Zehnkampf?"], ["10", "7", "8", "12"], ["10", "7", "8", "12"], ["10", "7", "8", "12"], "Trvá dva dny."],
-[2, ["Z jaké vzdálenosti se kope fotbalová penalta?", "From what distance is a football penalty taken?", "Aus welcher Entfernung wird ein Elfmeter geschossen?"], ["11 m", "9 m", "13 m", "16 m"], ["11 m", "9 m", "13 m", "16 m"], ["11 m", "9 m", "13 m", "16 m"], "Hovorově „jedenáctka“."],
-[3, ["Jak široká je fotbalová branka?", "How wide is a football goal?", "Wie breit ist ein Fußballtor?"], ["7,32 m", "6,50 m", "8,00 m", "5,50 m"], ["7.32 m", "6.50 m", "8.00 m", "5.50 m"], ["7,32 m", "6,50 m", "8,00 m", "5,50 m"], "Výška je 2,44 m."],
-[3, ["V jaké výšce je basketbalový koš?", "How high is a basketball hoop?", "Wie hoch hängt ein Basketballkorb?"], ["305 cm", "285 cm", "325 cm", "250 cm"], ["305 cm", "285 cm", "325 cm", "250 cm"], ["305 cm", "285 cm", "325 cm", "250 cm"], "Odpovídá 10 stopám."],
-[2, ["Do kolika bodů se hraje set ve stolním tenisu?", "A table tennis game is played to how many points?", "Bis wie viele Punkte geht ein Satz im Tischtennis?"], ["11", "21", "15", "25"], ["11", "21", "15", "25"], ["11", "21", "15", "25"], "Vyhrát je třeba o dva body."],
-[2, ["Do kolika bodů se hraje běžný set ve volejbalu?", "A regular volleyball set is played to?", "Bis wie viele Punkte geht ein Volleyballsatz?"], ["25", "15", "21", "30"], ["25", "15", "21", "30"], ["25", "15", "21", "30"], "Rozhodující pátý set jen do 15."],
-[1, ["Jaké skóre v gamu tenisu následuje po 15?", "In tennis, what score follows 15?", "Welcher Stand folgt im Tennis auf 15?"], ["30", "25", "35", "40"], ["30", "25", "35", "40"], ["30", "25", "35", "40"], "Pořadí je 15, 30, 40."],
-[2, ["Jak se v golfu říká jamce jednu ránu pod par?", "What is one under par called in golf?", "Wie heißt beim Golf ein Schlag unter Par?"], ["Birdie", "Eagle", "Bogey", "Albatros"], ["Birdie", "Eagle", "Bogey", "Albatros"], ["Birdie", "Eagle", "Bogey", "Albatros"], "Dvě rány pod par jsou eagle."],
-[3, ["Kolik bodů je v rugby union za položení pětky?", "How many points is a try in rugby union?", "Wie viele Punkte zählt ein Versuch im Rugby Union?"], ["5", "4", "6", "7"], ["5", "4", "6", "7"], ["5", "4", "6", "7"], "Následný kop přidá dva body."],
-[3, ["Kolik nejvíce bodů lze v šipkách získat třemi hody?", "What is the highest score with three darts?", "Höchste Punktzahl mit drei Darts?"], ["180", "150", "170", "200"], ["180", "150", "170", "200"], ["180", "150", "170", "200"], "Tři trojité dvacítky."],
-[1, ["Ze které země pochází zápas sumo?", "Which country does sumo come from?", "Aus welchem Land stammt Sumo?"], ["Japonsko", "Čína", "Korea", "Thajsko"], ["Japan", "China", "Korea", "Thailand"], ["Japan", "China", "Korea", "Thailand"], "Má staré obřadní kořeny."],
-[3, ["Jakou barvu má trikot lídra Giro d’Italia?", "What colour is the Giro d’Italia leader’s jersey?", "Welche Farbe hat das Führungstrikot beim Giro?"], ["Růžovou", "Žlutou", "Červenou", "Zelenou"], ["Pink", "Yellow", "Red", "Green"], ["Rosa", "Gelb", "Rot", "Grün"], "Maglia rosa."],
-[2, ["Na které olympiádě získal Emil Zátopek tři zlata?", "At which Games did Emil Zátopek win three golds?", "Bei welchen Spielen holte Emil Zátopek dreimal Gold?"], ["Helsinky 1952", "Londýn 1948", "Melbourne 1956", "Řím 1960"], ["Helsinki 1952", "London 1948", "Melbourne 1956", "Rome 1960"], ["Helsinki 1952", "London 1948", "Melbourne 1956", "Rom 1960"], "Vyhrál 5 000 m, 10 000 m i maraton."],
-[2, ["V jakém sportu proslula Věra Čáslavská?", "In which sport was Věra Čáslavská famous?", "In welcher Sportart wurde Věra Čáslavská berühmt?"], ["Gymnastika", "Atletika", "Plavání", "Krasobruslení"], ["Gymnastics", "Athletics", "Swimming", "Figure skating"], ["Turnen", "Leichtathletik", "Schwimmen", "Eiskunstlauf"], "Sedm olympijských zlatých."],
-[1, ["V jakém sportu závodila Martina Sáblíková?", "In which sport did Martina Sáblíková compete?", "In welcher Sportart startete Martina Sáblíková?"], ["Rychlobruslení", "Běh na lyžích", "Biatlon", "Snowboarding"], ["Speed skating", "Cross-country skiing", "Biathlon", "Snowboarding"], ["Eisschnelllauf", "Skilanglauf", "Biathlon", "Snowboarden"], "Specialistka na dlouhé tratě."],
-[1, ["Na jakém postu hrál hokejista Dominik Hašek?", "What position did Dominik Hašek play?", "Auf welcher Position spielte Dominik Hašek?"], ["Brankář", "Obránce", "Útočník", "Rozhodčí"], ["Goaltender", "Defender", "Forward", "Referee"], ["Torwart", "Verteidiger", "Stürmer", "Schiedsrichter"], "Hrdina Nagana."],
-[2, ["Kde se konalo první mistrovství světa ve fotbale (1930)?", "Where was the first football World Cup (1930)?", "Wo fand 1930 die erste Fußball-WM statt?"], ["Uruguay", "Itálie", "Brazílie", "Francie"], ["Uruguay", "Italy", "Brazil", "France"], ["Uruguay", "Italien", "Brasilien", "Frankreich"], "Domácí tým také vyhrál."],
-[2, ["Ve kterém roce vyhrálo Československo fotbalové ME?", "When did Czechoslovakia win the football Euros?", "Wann wurde die Tschechoslowakei Fußball-Europameister?"], ["1976", "1968", "1980", "1996"], ["1976", "1968", "1980", "1996"], ["1976", "1968", "1980", "1996"], "Finále v Bělehradě proti západnímu Německu."],
-[3, ["Kdo proměnil rozhodující penaltu ve finále ME 1976?", "Who scored the winning penalty in the 1976 final?", "Wer verwandelte 1976 den entscheidenden Elfmeter?"], ["Antonín Panenka", "Ivo Viktor", "Zdeněk Nehoda", "Marián Masný"], ["Antonín Panenka", "Ivo Viktor", "Zdeněk Nehoda", "Marián Masný"], ["Antonín Panenka", "Ivo Viktor", "Zdeněk Nehoda", "Marián Masný"], "Jeho dloubák nese dodnes jeho jméno."],
-[2, ["Kde se hrálo finále MS v hokeji 2024?", "Where was the 2024 Ice Hockey World Championship final?", "Wo war 2024 das Finale der Eishockey-WM?"], ["Praha", "Ostrava", "Riga", "Stockholm"], ["Prague", "Ostrava", "Riga", "Stockholm"], ["Prag", "Ostrau", "Riga", "Stockholm"], "Češi porazili Švýcarsko."],
-[3, ["V jaké disciplíně drží světový rekord Jan Železný?", "In which event does Jan Železný hold the world record?", "In welcher Disziplin hält Jan Železný den Weltrekord?"], ["Hod oštěpem", "Hod diskem", "Vrh koulí", "Hod kladivem"], ["Javelin", "Discus", "Shot put", "Hammer"], ["Speerwurf", "Diskuswurf", "Kugelstoßen", "Hammerwurf"], "98,48 m z roku 1996."],
-[1, ["V jakém sportu proslul Muhammad Ali?", "In which sport was Muhammad Ali famous?", "In welcher Sportart wurde Muhammad Ali berühmt?"], ["Box", "Zápas", "Judo", "Atletika"], ["Boxing", "Wrestling", "Judo", "Athletics"], ["Boxen", "Ringen", "Judo", "Leichtathletik"], "Trojnásobný mistr světa v těžké váze."],
-[3, ["Kolik zlatých olympijských medailí má Michael Phelps?", "How many Olympic golds did Michael Phelps win?", "Wie viele Olympiasiege hat Michael Phelps?"], ["23", "18", "28", "14"], ["23", "18", "28", "14"], ["23", "18", "28", "14"], "Celkem má 28 medailí."],
-[2, ["Kolik hráčů jednoho týmu je ve vodním pólu ve vodě?", "How many water polo players per team are in the water?", "Wie viele Wasserballer pro Team sind im Wasser?"], ["7", "5", "6", "9"], ["7", "5", "6", "9"], ["7", "5", "6", "9"], "Včetně brankáře."]
-];
-L.forEach(([diff, q, cs, en, de, fact], n) => {
-  const k = (n * 3 + 2) % 4;
-  const rot = a => [0,1,2,3].map(i => a[(i + 4 - k) % 4]);
-  QUESTIONS.push({ set: 5, topic: 'sport', diff, visual: SVG.trophy, q: q[0], options: rot(cs), a: k, fact,
-    tr: { en: { q: q[1], options: rot(en) }, de: { q: q[2], options: rot(de) } } });
-});
-renderSetButtons();
-}
       // =========================================================================
       // 8. INICIALIZACE APLIKACE
       // =========================================================================
@@ -2583,12 +1996,39 @@ renderSetButtons();
       renderPlayerInputs();
       refreshResumeBanner();
 
-      // Pokud hráč otevře odkaz z QR kódu (?room=XXXX), rovnou mu předvyplní kód a otevře přihlášení
+      if (modeProjectorBtn) {
+        modeProjectorBtn.addEventListener('click', () => {
+          setModeUI('projector');
+          if (onlineMode === 'player') {
+            disconnectChannel();
+            onlineMode = 'offline';
+            document.getElementById('mobile-player-screen').classList.add('hidden');
+            setupScreen.classList.remove('hidden');
+          }
+        });
+      }
+      if (modeMobileBtn) {
+        modeMobileBtn.addEventListener('click', () => {
+          setModeUI('mobile');
+          if (onlineMode === 'player') {
+            setupScreen.classList.add('hidden');
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            document.getElementById('mobile-player-screen').classList.remove('hidden');
+          } else {
+            document.getElementById('join-modal').classList.remove('hidden');
+          }
+        });
+      }
+
       const urlParams = new URLSearchParams(window.location.search);
       const roomParam = urlParams.get('room');
       if (roomParam) {
+        setModeUI('mobile');
         document.getElementById('join-room-input').value = roomParam;
         document.getElementById('join-modal').classList.remove('hidden');
+      } else {
+        setModeUI('projector');
       }
     });
   </script>
